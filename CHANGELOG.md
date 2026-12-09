@@ -218,4 +218,10 @@
   budget/viewport/Go/installer matrix, AppImage build with checksum and
   fuse assertion read from the extracted image.
 
+- Inventory hardening: deferred target filtering for 10k-row
+  responsiveness, split severity/privilege columns, keyboard focus
+  fallback when the selected target is filtered, and a distinct network
+  inspector section. Toolchain audit cleared the critical/high advisory
+  with a patched `tar` override.
+
 All earlier changes are in git history.

@@ -111,15 +111,22 @@ export default function TargetActions(props: {
         </details>
 
         <details className="insp" open>
-          <summary>Session</summary>
+          <summary>Network</summary>
           <div className="facts">
-            <Fact label="Last seen" value={`${beacon.last_seen_age ?? 0}s`} />
-            <Fact label="Check-ins" value={beacon.checkins} mono />
-            <Fact label="Sleep" value={beacon.sleep_interval && `${beacon.sleep_interval}s`} />
             <Fact label="Last address" value={beacon.last_addr} mono
               onCopy={() => copy(beacon.last_addr, 'address')} />
             <Fact label="Viewers"
               value={beacon.viewers?.map((v) => v.name).join(', ')} />
+          </div>
+        </details>
+
+        <details className="insp" open>
+          <summary>Session</summary>
+          <div className="facts">
+            <Fact label="State" value={beacon.alive ? 'live' : 'stale'} />
+            <Fact label="Last seen" value={`${beacon.last_seen_age ?? 0}s`} />
+            <Fact label="Check-ins" value={beacon.checkins} mono />
+            <Fact label="Sleep" value={beacon.sleep_interval && `${beacon.sleep_interval}s`} />
           </div>
         </details>
 

@@ -14,6 +14,7 @@ export default function Targets(props: {
   rows: Beacon[]
   total: number
   query: string
+  filtering?: boolean
   onQuery: (q: string) => void
   onRefresh: () => void
   sel: Set<number>
@@ -158,6 +159,8 @@ export default function Targets(props: {
     }
   }
 
+  const primaryVisible = rows.some((r) => r.id === props.primary)
+
   const sort = (key: SortKey): void => {
     if (sortKey === key) setSortDir(sortDir === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir(key === 'last' ? 'asc' : 'desc') }
@@ -174,6 +177,7 @@ export default function Targets(props: {
       <Toolbar label="Targets">
         <ToolbarTitle>Targets</ToolbarTitle>
         <span className="pill">{rows.length}</span>
+        {props.filtering && <span className="muted small">filtering…</span>}
         {props.sel.size > 0 && (
           <span className="pill">{props.sel.size} sel</span>
         )}
@@ -225,6 +229,7 @@ export default function Targets(props: {
           <div role="columnheader" aria-sort={ariaSort('pri')}>
             <button className="sort" onClick={() => sort('pri')}>PRI</button>
           </div>
+          <span role="columnheader">PRIV</span>
           <span role="columnheader">OS</span>
           <div role="columnheader" aria-sort={ariaSort('last')}>
             <button className="sort" onClick={() => sort('last')}>LAST</button>
@@ -253,7 +258,8 @@ export default function Targets(props: {
             const editing = edit?.id === b.id
             return (
               <div key={b.id} role="row" data-row-id={b.id}
-                tabIndex={props.primary === b.id || (!props.primary && v.index === 0) ? 0 : -1}
+                tabIndex={props.primary === b.id ||
+                  ((!props.primary || !primaryVisible) && v.index === 0) ? 0 : -1}
                 aria-selected={props.sel.has(b.id)}
                 className={`row target-row${props.primary === b.id ? ' sel' : ''}`}
                 data-sev={sev}
@@ -305,7 +311,9 @@ export default function Targets(props: {
                 </span>
                 <span role="cell" className="pri">
                   <span className={`sev ${sev}`}>{severityLabel(sev)}</span>
-                  <span className="muted priv">{b.privilege || 'user'}</span>
+                </span>
+                <span role="cell" className={b.elevated ? 'purple priv' : 'muted priv'}>
+                  {b.privilege || 'user'}
                 </span>
                 <span className="muted" role="cell">{b.os?.slice(0, 3)}/{b.arch}</span>
                 <span className="muted mono" role="cell">{b.last_seen_age ?? 0}s</span>

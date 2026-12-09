@@ -47,6 +47,7 @@ describe('target inspector', () => {
     ui()
     expect(screen.getByText('Identity')).toBeTruthy()
     expect(screen.getByText('Session')).toBeTruthy()
+    expect(screen.getByText('Network')).toBeTruthy()
     expect(screen.getAllByText('alice@dc01').length).toBeGreaterThan(0)
     expect(screen.getByText('10.0.0.7')).toBeTruthy()
     expect(screen.getByText('abc123')).toBeTruthy()

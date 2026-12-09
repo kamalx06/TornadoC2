@@ -112,6 +112,15 @@ describe('target inventory', () => {
     await waitFor(() => expect(clip).toHaveBeenCalledWith('2'))
   })
 
+  it('keeps a focusable row when the selected target is filtered out', () => {
+    const { rerender } = render(<Harness data={rows(4)} />)
+    fireEvent.click(document.querySelector('[data-row-id="4"]')!)
+    rerender(<Harness data={rows(3)} />)
+    expect(document.querySelector('[data-row-id="1"]')?.getAttribute('tabindex'))
+      .toBe('0')
+    expect(document.querySelector('.row.head')?.classList.contains('sticky')).toBe(true)
+  })
+
   it('has no axe violations', async () => {
     const { container } = render(<Harness data={rows(30)} />)
     const res = await axe.run(container, {

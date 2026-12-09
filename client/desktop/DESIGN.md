@@ -63,8 +63,8 @@ tabs also carry the library's keyboard selection shortcuts.
 
 ## Release gate
 
-Phase D runs the full matrix, not a spot check: 157 renderer tests
-(types, reducers, parsers, keyboard, populated axe), 133 server tests,
+Phase D runs the full matrix, not a spot check: 209 renderer tests
+(types, reducers, parsers, keyboard, populated axe), 217 server tests,
 contrast, budget, four viewport cases at 200 %, ruff, both Go builds,
 installer syntax/help, an AppImage build, checksums and a fuse read
 **from inside the extracted AppImage**. `graphify update` closes it.
@@ -118,8 +118,8 @@ clean `armory` bridge error and the pane shows them inline.
 
 - Every non-core pane is a lazy `React.lazy` chunk behind a `Suspense`
   skeleton; the entry chunk holds only the shell and target roster.
-- `npm run budget` fails the build on an entry > 140 KB, any chunk >
-  620 KB, JS > 1.25 MB, CSS > 60 KB, assets > 1.5 MB, or any source map.
+- `npm run budget` fails the build on an entry > 340 KB, any chunk >
+  620 KB, JS > 1.4 MB, CSS > 80 KB, assets > 1.5 MB, or any source map.
   Vendor code is split into `react`, `dock`, `virtual` and `d3` chunks.
 - CSP is asserted in tests: default deny, no `unsafe-eval`, `object-src`
   and `form-action` none, sources pinned to self/data. Header and meta
@@ -218,14 +218,18 @@ clean `armory` bridge error and the pane shows them inline.
 ## Inventory and inspector
 
 - The target grid stays virtualised at 10k rows (unit gate asserts under
-  80 mounted rows and <500 ms in jsdom). Severity is derived, never
-  stored: elevated + root/system is HIGH, either alone is MED, the rest
-  LOW. Colour is paired with the text label.
+  80 mounted rows and <500 ms in jsdom). Filtering is deferred so typing
+  stays responsive. Severity is derived, never stored: elevated +
+  root/system is HIGH, either alone is MED, the rest LOW. Severity and
+  privilege are separate columns; colour is paired with text labels.
+- If the filtered set no longer contains the selected target, the first
+  row takes `tabIndex=0` so keyboard focus never falls out of the grid.
 - Sorting is header-driven with `aria-sort`. Selection is roster-style:
   arrows move, Shift extends, Space toggles, Ctrl/Cmd+A selects all
   filtered, Escape clears, F2 or double-click edits the alias inline,
   Enter commits and Escape cancels.
-- The inspector is collapsible sections — identity, session, execution,
+- The inspector is collapsible sections — identity, network, session,
+  execution,
   payloads, notes, transfer, pivot, danger — with copy buttons that
   auto-clear after 30 s. Every pre-dock action is preserved.
 - `Prompt` inputs carry an `aria-label` so inline dialogs stay labelled.

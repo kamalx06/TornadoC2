@@ -1331,3 +1331,5 @@ html[data-platform='darwin'] .titlebar { padding-left: 86px; }
   font-size: 9px; cursor: pointer; vertical-align: middle;
 }
 .tree-twisty:hover { color: var(--cyan); }
+.targets .row { grid-template-columns: 180px minmax(140px, 1fr) 52px 74px 68px 60px 52px; }
+.target-row .priv { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-10); }

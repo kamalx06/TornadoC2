@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Beacon, HealthRow } from '../../shared/ipc'
 import { invoke } from './hooks'
@@ -332,8 +332,9 @@ export default function App(): JSX.Element {
     return () => clearInterval(t)
   }, [conn])
 
+  const deferredQ = useDeferredValue(q)
   const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase()
+    const needle = deferredQ.trim().toLowerCase()
     if (!needle) return beacons
     return beacons.filter((b) =>
       [b.id, b.display_name, b.alias, b.os]
@@ -342,7 +343,7 @@ export default function App(): JSX.Element {
         .toLowerCase()
         .includes(needle)
     )
-  }, [beacons, q])
+  }, [beacons, deferredQ])
 
   const selected = beacons.find((b) => b.id === primary) ?? null
   const ids = useMemo(() => [...sel], [sel])
@@ -574,6 +575,7 @@ export default function App(): JSX.Element {
       case 'targets':
       case 'targets-intel':
         return <Targets rows={rows} total={beacons.length} query={q}
+          filtering={q !== deferredQ}
           onQuery={setQ} onRefresh={() => void refresh()} sel={sel}
           primary={primary} density={density} onSelect={select}
           onAlias={setAlias}
@@ -627,7 +629,7 @@ export default function App(): JSX.Element {
           }}
           onTheme={setTheme} onDensity={setDensity} />
     }
-  }, [rows, beacons.length, q, sel, primary, density, caps, selected, toast, openPanel, select, ident?.name,
+  }, [rows, beacons.length, q, sel, primary, density, caps, selected, toast, openPanel, select, ident?.name, q,
     refresh, attach, exportAs, safe, cfg, theme, paletteKey, setAlias, prefill, openConsole])
 
   const menus: Menu[] = useMemo(() => {

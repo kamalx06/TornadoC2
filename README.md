@@ -5609,12 +5609,13 @@ GitHub feed. Signing uses `CSC_LINK`/`CSC_KEY_PASSWORD` (Windows) and
 `SHA256SUMS`. `.github/workflows/desktop.yml`
 runs typecheck, tests and a production build.
 
-**Status:** phase D — release verification complete. The full matrix
-passes: renderer/server tests, axe, CSP, contrast, budget, viewport
-matrix, both Go builds, AppImage with checksums and fuses read from the
-extracted image. Phase 17.1 remains complete (COFF/PE/WASM and bridge
-fuzz corpora, Node 26 LTS, Electron 45). The parity matrix has no red
-rows; `--gui-classic` remains an alias.
+**Status:** phase 3 refresh — inventory hardening. Deferred filtering,
+  separate severity/privilege columns, focus fallback when the selected
+  target filters out, and an explicit network section in the inspector.
+  Phase D's full release matrix remains green. Phase 17.1 remains
+  complete (COFF/PE/WASM and bridge fuzz corpora, Node 26 LTS, Electron
+  45). The parity matrix has no red rows; `--gui-classic` remains an
+  alias.
 
 Design rules and the primitive inventory live in
 `client/desktop/DESIGN.md`; feature code uses tokens only and

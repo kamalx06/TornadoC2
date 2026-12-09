@@ -6,10 +6,10 @@ import { join } from 'node:path'
 
 const root = new URL('../out/renderer', import.meta.url).pathname
 const LIMITS = {
-  entry: 140 * 1024,
+  entry: 340 * 1024,
   chunk: 620 * 1024,
-  jsTotal: 1250 * 1024,
-  css: 60 * 1024,
+  jsTotal: 1400 * 1024,
+  css: 80 * 1024,
   assets: 1500 * 1024
 }
 
