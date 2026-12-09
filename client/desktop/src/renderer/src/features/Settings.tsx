@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '../hooks'
+import { buildDiagnostics } from '../lib/diagnostics'
+import { snapshot } from '../lib/events'
+import { PANEL_IDS } from '../workspace/panels'
 
 export default function Settings(props: {
   paletteKey: string
@@ -9,7 +12,53 @@ export default function Settings(props: {
   density: 'cozy' | 'compact' | 'dense'
   onTheme: (t: 'dark' | 'light') => void
   onDensity: (d: 'cozy' | 'compact' | 'dense') => void
+  platform: string
+  bridge: string
+  conn: string
+  ident: { name: string; role: string } | null
+  caps: string[]
+  workspace: string
+  version: string
 }): JSX.Element {
+  const [armory, setArmory] = useState<{ repo?: string; branch?: string } | null>(null)
+  const [diagMsg, setDiagMsg] = useState('')
+
+  useEffect(() => {
+    void invoke('armory.installed')
+      .then((r) => setArmory(r as { repo?: string; branch?: string }))
+      .catch(() => setArmory(null))
+  }, [])
+
+  const diagnostics = (): string => buildDiagnostics({
+    version: props.version,
+    platform: props.platform,
+    bridge: props.bridge,
+    conn: props.conn,
+    theme: props.theme,
+    density: props.density,
+    ident: props.ident,
+    caps: props.caps,
+    config: props.config,
+    workspace: props.workspace,
+    panels: PANEL_IDS.length,
+    armory
+  }, snapshot())
+
+  const copyDiag = async (): Promise<void> => {
+    try {
+      await window.t2.clipboard(diagnostics(), 60_000)
+      setDiagMsg('copied')
+    } catch (e) { setDiagMsg((e as Error).message) }
+  }
+
+  const saveDiag = async (): Promise<void> => {
+    try {
+      const p = await window.t2.saveFile(
+        'tornadoc2-diagnostics.txt', diagnostics())
+      if (p) setDiagMsg(`saved ${p}`)
+    } catch (e) { setDiagMsg((e as Error).message) }
+  }
+
   return (
     <div className="view">
       <div className="pane-head"><span className="pane-title">SETTINGS</span></div>
@@ -29,10 +78,42 @@ export default function Settings(props: {
         </div>
         <h3>Connection</h3>
         <p className="mono small">{props.config || 'no config'}</p>
+        <dl className="diag-facts">
+          <dt>operator</dt><dd>{props.ident?.name ?? '—'}</dd>
+          <dt>role</dt><dd>{props.ident?.role ?? '—'}</dd>
+          <dt>bridge</dt><dd>{props.bridge}</dd>
+          <dt>capabilities</dt><dd>{props.caps.length}</dd>
+        </dl>
         <p className="muted small">
           Certificates, password HMAC and all HTTP live in the Python
           bridge. The renderer never holds PEM material.
         </p>
+
+        <h3>Diagnostics</h3>
+        <p className="muted small">
+          Build, transport, identity, workspace and the last 40 events.
+          No keys, PEM or passwords.
+        </p>
+        <div className="quick">
+          <button className="btn" onClick={() => void copyDiag()}>
+            Copy diagnostics
+          </button>
+          <button className="btn" onClick={() => void saveDiag()}>
+            Save diagnostics…
+          </button>
+          {diagMsg && <span className="small muted" role="status">{diagMsg}</span>}
+        </div>
+
+        <h3>Armory source</h3>
+        <p className="mono small">
+          {armory?.repo ?? 'https://github.com/kamalx06/tornadoc2-armory'}
+          {' · '}{armory?.branch ?? 'main'}
+        </p>
+        <p className="muted small">
+          Read-only and pinned in the bridge. The archive and index are
+          fetched from this origin only.
+        </p>
+
         <h3>AI provider</h3>
         <AiForm />
 

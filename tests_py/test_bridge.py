@@ -207,6 +207,25 @@ class BridgeTest(TempState):
         self.b.send({'id': 56, 'method': 'ai.cancel', 'params': {}})
         self.assertEqual(self.b.recv()['result'], {'cancelled': False})
 
+    def test_operator_validation(self):
+        self.b.open()
+        self.b.hello()
+        for mid, method, params in (
+                (57, 'operators.add', {}),
+                (58, 'operators.add', {'name': '-bad'}),
+                (59, 'operators.add', {'name': 'bob', 'role': 'root'}),
+                (60, 'operators.remove', {}),
+                (61, 'operators.setRole', {'name': 'bob'}),
+                (62, 'operators.passwd', {'password': 5})):
+            self.b.send({'id': mid, 'method': method, 'params': params})
+            self.assertEqual(self.b.recv()['code'], 'bad_params')
+        self.b.send({'id': 63, 'method': 'operators.add',
+                     'params': {'name': 'bob', 'role': 'operator'}})
+        self.assertEqual(self.b.recv()['code'], 'not_connected')
+        self.b.send({'id': 64, 'method': 'operators.export',
+                     'params': {}})
+        self.assertEqual(self.b.recv()['code'], 'not_connected')
+
     def test_chat_and_note_validation(self):
         self.b.open()
         self.b.hello()

@@ -43,7 +43,7 @@ Rules:
 | Recipes | cli | gui (new `recipes`) | panel with copy/run | 5 |
 | AI | both | both | multi-turn chat redesign | 4 |
 | Exit | cli | gui | window close | N/A |
-| Operators list/add/remove/set-role/passwd/export | cli | gui (new `operators`) | panel | 5 |
+| Operators list/add/remove/set-role/passwd/export | cli | gui (new `operators`) | panel with roster, guardrails, export sheet | 4.5 |
 | Killall filters | cli | partial | bulk dialog filters | 5 |
 | Notes per beacon / global / search | both | partial (per beacon) | global notes in Toolbox | 5 |
 | Webhooks list/add/remove/test | cli | gui (new `webhooks`) | panel | 5 |

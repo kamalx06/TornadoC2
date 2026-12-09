@@ -3634,6 +3634,18 @@ class OperatorListener:
 
         raw_bytes = blob.encode('utf-8')
         digest = hashlib.sha256(raw_bytes).hexdigest()
+        signed = False
+        ca_sha256 = None
+        cert_sha256 = None
+        try:
+            cfg_obj = json.loads(blob)
+            ca_sha256 = hashlib.sha256(ssl.PEM_cert_to_DER_cert(
+                cfg_obj['ca_pem'])).hexdigest()
+            cert_sha256 = hashlib.sha256(ssl.PEM_cert_to_DER_cert(
+                cfg_obj['client_cert'])).hexdigest()
+            signed = bool(cfg_obj.get('config_signature_b64'))
+        except Exception:
+            pass
 
         # --- Audit ----------------------------------------------------
 
@@ -3667,6 +3679,9 @@ class OperatorListener:
             'config_b64': _b64.b64encode(raw_bytes).decode('ascii'),
             'sha256':  digest,
             'bytes':   len(raw_bytes),
+            'ca_sha256': ca_sha256,
+            'cert_sha256': cert_sha256,
+            'signed':  signed,
             'audit_id': audit_id,
         })
         resp.headers['X-Audit-Id'] = audit_id

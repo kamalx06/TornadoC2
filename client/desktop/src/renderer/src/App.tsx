@@ -31,6 +31,7 @@ const Jump = lazy(() => import('./features/Jump'))
 const Ai = lazy(() => import('./features/Ai'))
 const Jobs = lazy(() => import('./features/Jobs'))
 const Creds = lazy(() => import('./features/Creds'))
+const Operators = lazy(() => import('./features/Operators'))
 const BuildDialog = lazy(() => import('./features/BuildDialog'))
 const EventLog = lazy(() => import('./features/EventLog'))
 const TerminalPane = lazy(() => import('./features/Terminal'))
@@ -617,11 +618,15 @@ export default function App(): JSX.Element {
         return <Jobs onToast={toast} />
       case 'creds':
         return <Creds onToast={toast} />
+      case 'operators':
+        return <Operators caps={caps} me={ident?.name} onToast={toast} />
       case 'events':
         return <EventLog enabled={!safe} onToast={toast} />
       case 'settings':
         return <Settings config={cfg} theme={theme} density={density}
           paletteKey={paletteKey}
+          platform={platform} bridge={bridge} conn={conn} ident={ident}
+          caps={caps} workspace={workspace} version={pkg.version}
           onPaletteKey={(k) => {
             if (!k) return
             setPaletteKey(k.toLowerCase())
@@ -629,8 +634,9 @@ export default function App(): JSX.Element {
           }}
           onTheme={setTheme} onDensity={setDensity} />
     }
-  }, [rows, beacons.length, q, sel, primary, density, caps, selected, toast, openPanel, select, ident?.name, q,
-    refresh, attach, exportAs, safe, cfg, theme, paletteKey, setAlias, prefill, openConsole])
+  }, [rows, beacons.length, q, sel, primary, density, caps, selected, toast, openPanel, select, ident, q,
+    refresh, attach, exportAs, safe, cfg, theme, paletteKey, setAlias, prefill, openConsole,
+    bridge, conn, platform, workspace])
 
   const menus: Menu[] = useMemo(() => {
     const file = [

@@ -72,7 +72,7 @@ export function defaultModelFor(id: WorkspaceId): DockModel {
       return {
         version: 1,
         root: tabset('center', 100,
-          ['listeners', 'armory', 'creds', 'settings'], 'listeners')
+          ['listeners', 'armory', 'creds', 'operators', 'settings'], 'listeners')
       }
     case 'w3':
       return {

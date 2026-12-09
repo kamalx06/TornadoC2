@@ -3,6 +3,7 @@
 export type PanelId =
   | 'targets' | 'targets-intel' | 'inspector' | 'listeners' | 'engagement' | 'graph'
   | 'audit' | 'chat' | 'armory' | 'ai' | 'jobs' | 'creds' | 'events'
+  | 'operators'
   | 'settings' | 'terminal' | 'screen' | 'processes' | 'files' | 'network'
 
 export type SlotId = 'left' | 'center' | 'right' | 'bottom'
@@ -33,6 +34,7 @@ export const PANELS: Record<PanelId, PanelMeta> = {
   ai: { title: 'AI', glyph: '✧', slot: 'right', cap: 'beacon.list' },
   jobs: { title: 'Jobs', glyph: '⇅', slot: 'bottom' },
   creds: { title: 'Credentials', glyph: '⚿', slot: 'right' },
+  operators: { title: 'Operators', glyph: '◎', slot: 'right', cap: 'operator.list' },
   events: { title: 'Events', glyph: '▒', slot: 'bottom' },
   chat: { title: 'Chat', glyph: '✦', slot: 'bottom', cap: 'chat.use' },
   settings: { title: 'Settings', glyph: '⚙', slot: 'bottom' }

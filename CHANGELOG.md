@@ -37,6 +37,14 @@
   source glyphs, scroll-up follow hold, expandable rows with
   status/duration/CN and a 500-character line cap; collection is
   never paused by the view.
+- Overhaul Phase 4.5: Operators panel with roster, role and revoked
+  badges, add/remove/set-role/password flows, admin guardrails and an
+  export sheet showing SHA-256, CA/cert fingerprints, signature state,
+  copy/save and a hand-off warning; operator bridge methods and export
+  fingerprint fields on the server response.
+- Overhaul Phase 4.6: Settings keeps appearance, connection and AI,
+  and adds a redacted diagnostics copy/save bundle plus the read-only,
+  locked armory source.
 
 ## 0.9.0
 - Feature-pruned agent builds; unused transports, evasion, WASM and Jump code excluded.

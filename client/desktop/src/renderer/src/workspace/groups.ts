@@ -26,7 +26,7 @@ export const GROUPS: Record<GroupId, GroupMeta> = {
   },
   assets: {
     label: 'Assets', glyph: '◈', hint: 'Listeners, armory, credentials and AI',
-    panels: ['listeners', 'armory', 'creds', 'ai']
+    panels: ['listeners', 'armory', 'creds', 'operators', 'ai']
   },
   activity: {
     label: 'Activity', glyph: '▒', hint: 'Events, audit, jobs and chat',

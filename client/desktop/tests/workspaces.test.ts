@@ -19,7 +19,7 @@ describe('workspaces', () => {
       'screen', 'graph', 'terminal', 'processes', 'files', 'network',
       'targets', 'inspector'
     ]))
-    expect(tabs('w2')).toEqual(['listeners', 'armory', 'creds', 'settings'])
+    expect(tabs('w2')).toEqual(['listeners', 'armory', 'creds', 'operators', 'settings'])
     expect(tabs('w3')).toEqual(['events', 'chat', 'audit', 'jobs', 'ai'])
     expect(tabs('w4')).toEqual(['targets-intel', 'engagement'])
   })

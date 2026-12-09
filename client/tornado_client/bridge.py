@@ -25,6 +25,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import socket
 import struct
 import sys
@@ -1095,6 +1096,86 @@ def m_chat_send(params):
     return SESSION.get('/api/v1/chat/send', {'text': text, 'kind': kind})
 
 
+_OPERATOR_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
+_OPERATOR_ROLES = ('viewer', 'guardian', 'operator', 'admin')
+OPERATOR_PASSWORD_MAX = 1024
+
+
+def _operator_name(params, *, required=True) -> str:
+    raw = params.get('name')
+    name = str(raw or '').strip()
+    if not name and not required:
+        return ''
+    if not _OPERATOR_NAME_RE.match(name):
+        raise BridgeError(
+            'invalid operator name — 1-64 characters, start with a '
+            'letter or digit, then A-Z a-z 0-9 . _ -', 'bad_params')
+    return name
+
+
+def _operator_password(params) -> str:
+    value = params.get('password')
+    if value is None:
+        return ''
+    if not isinstance(value, str):
+        raise BridgeError('password must be a string', 'bad_params')
+    if len(value) > OPERATOR_PASSWORD_MAX:
+        raise BridgeError('password too long', 'bad_params')
+    return value
+
+
+def _operator_role(params, *, required=True) -> str:
+    role = str(params.get('role') or '').strip().lower()
+    if not role and not required:
+        return ''
+    if role not in _OPERATOR_ROLES:
+        raise BridgeError(
+            f'invalid role — one of {", ".join(_OPERATOR_ROLES)}',
+            'bad_params')
+    return role
+
+
+def m_operators_list(params):
+    return SESSION.get('/api/v1/operators', {})
+
+
+def m_operators_add(params):
+    body = {'name': _operator_name(params),
+            'role': _operator_role(params, required=False) or 'operator'}
+    password = _operator_password(params)
+    if password:
+        body['password'] = password
+    return SESSION.get('/api/v1/operators/add', body, timeout=60)
+
+
+def m_operators_remove(params):
+    return SESSION.get('/api/v1/operators/remove',
+                       {'name': _operator_name(params)}, timeout=60)
+
+
+def m_operators_set_role(params):
+    return SESSION.get('/api/v1/operators/set-role', {
+        'name': _operator_name(params),
+        'role': _operator_role(params),
+    }, timeout=60)
+
+
+def m_operators_passwd(params):
+    body = {'password': _operator_password(params)}
+    name = _operator_name(params, required=False)
+    if name:
+        body['name'] = name
+    return SESSION.get('/api/v1/operators/passwd', body, timeout=60)
+
+
+def m_operators_export(params):
+    body = {}
+    name = _operator_name(params, required=False)
+    if name:
+        body['name'] = name
+    return SESSION.get('/api/v1/operators/export', body, timeout=60)
+
+
 def m_beacon_note(params):
     bid = _beacon_id(params)
     op = params.get('op') or 'list'
@@ -1202,7 +1283,8 @@ def m_armory_installed(params):
     try:
         return {'installed': _armory_mod().installed(),
                 'dir': str(paths.ARMORY_DIR),
-                'repo': _armory_mod().ARMORY_REPO}
+                'repo': _armory_mod().ARMORY_REPO,
+                'branch': _armory_mod().ARMORY_BRANCH}
     except Exception as exc:
         return {'installed': {}, 'error': str(exc)}
 
@@ -1304,6 +1386,12 @@ METHODS = {
     'listener.delete': m_listener_delete,
     'chat.history': m_chat_history,
     'chat.send': m_chat_send,
+    'operators.list': m_operators_list,
+    'operators.add': m_operators_add,
+    'operators.remove': m_operators_remove,
+    'operators.setRole': m_operators_set_role,
+    'operators.passwd': m_operators_passwd,
+    'operators.export': m_operators_export,
     'beacon.note': m_beacon_note,
     'loot.list': m_loot_list,
     'armory.installed': m_armory_installed,

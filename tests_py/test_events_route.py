@@ -122,6 +122,19 @@ class ApiTest(TempState):
         rows, _ = self.listener.events.read(0, 20, cn='alice')
         self.assertTrue(any(e['source'] == 'operator' for e in rows))
 
+    def test_export_returns_digest_and_fingerprints(self):
+        self.client.post('/api/v1/operators/add',
+                         json={'name': 'bob', 'role': 'operator'})
+        r = self.client.post('/api/v1/operators/export',
+                             json={'name': 'bob'})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        body = r.get_json()
+        self.assertTrue(body.get('config_b64'))
+        self.assertEqual(len(body.get('sha256') or ''), 64)
+        self.assertEqual(len(body.get('ca_sha256') or ''), 64)
+        self.assertEqual(len(body.get('cert_sha256') or ''), 64)
+        self.assertIsInstance(body.get('signed'), bool)
+
     def test_add_export_failure_is_non_fatal(self):
         with mock.patch(
                 'tornadoc2.team.operators.build_config',

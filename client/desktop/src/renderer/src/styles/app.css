@@ -1185,6 +1185,50 @@ html[data-platform='darwin'] .titlebar { padding-left: 86px; }
 .ai-key { color: var(--text-3); font-size: var(--fs-11); }
 .ai-key.set { color: var(--green); }
 .ai-input { min-height: 42px; max-height: 160px; overflow-y: auto; resize: none; }
+
+/* ---- operators ------------------------------------------------- */
+.ops-scroll { flex: 1; min-height: 0; overflow: auto; padding: 6px var(--pad) 12px; }
+.ops-self {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  margin-bottom: 8px;
+}
+.ops-self-actions { display: flex; gap: 6px; }
+.ops-table { width: 100%; border-collapse: collapse; font-size: var(--fs-12); }
+.ops-table th {
+  text-align: left;
+  font: var(--fs-10)/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: var(--track);
+  color: var(--text-3);
+  border-bottom: 1px solid var(--line-strong);
+  padding: 5px 6px;
+}
+.ops-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ops-table tr[data-revoked] td { color: var(--text-3); }
+.ops-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.ops-export { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 8px 0; }
+.ops-export dt {
+  color: var(--text-3);
+  font: var(--fs-10)/1.6 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: var(--track);
+}
+.ops-export dd { margin: 0; font-size: var(--fs-12); overflow-wrap: anywhere; }
+.diag-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0; }
+.diag-facts dt {
+  color: var(--text-3);
+  font: var(--fs-10)/1.6 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: var(--track);
+}
+.diag-facts dd { margin: 0; font-size: var(--fs-12); }
 .pane-loading {
   display: grid;
   place-items: center;
