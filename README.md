@@ -5609,10 +5609,10 @@ GitHub feed. Signing uses `CSC_LINK`/`CSC_KEY_PASSWORD` (Windows) and
 `SHA256SUMS`. `.github/workflows/desktop.yml`
 runs typecheck, tests and a production build.
 
-**Status:** phase 3 refresh — inventory hardening. Deferred filtering,
-  separate severity/privilege columns, focus fallback when the selected
-  target filters out, and an explicit network section in the inspector.
-  Phase D's full release matrix remains green. Phase 17.1 remains
+**Status:** phases 4.1/4.2 — Armory and listener surfaces. Armory has a
+  locked-source, filtered catalogue with update-all and inline row
+  errors; the listener sheet is fully type-aware, hydrated, validated
+  and field-error focused. Phase 3's inventory hardening remains. Phase 17.1 remains
   complete (COFF/PE/WASM and bridge fuzz corpora, Node 26 LTS, Electron
   45). The parity matrix has no red rows; `--gui-classic` remains an
   alias.

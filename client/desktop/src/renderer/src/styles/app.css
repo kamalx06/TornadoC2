@@ -1333,3 +1333,45 @@ html[data-platform='darwin'] .titlebar { padding-left: 86px; }
 .tree-twisty:hover { color: var(--cyan); }
 .targets .row { grid-template-columns: 180px minmax(140px, 1fr) 52px 74px 68px 60px 52px; }
 .target-row .priv { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-10); }
+
+/* ---- phase 4.2 listener sheet ---------------------------------- */
+.listener-form { display: grid; gap: 10px; }
+.form-grid2 { display: grid; grid-template-columns: 1fr 110px; gap: 8px; }
+.field-label {
+  display: grid;
+  gap: 3px;
+  color: var(--text-2);
+  font-size: var(--fs-11);
+}
+.form-group {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  display: grid;
+  gap: 8px;
+}
+.form-group legend {
+  padding: 0 5px;
+  color: var(--text-3);
+  font: 700 var(--fs-10)/1 var(--ui);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+}
+.hint-note { margin: 0; color: var(--text-3); font-size: var(--fs-10); }
+.hint-note.warn { color: var(--amber); }
+.check-row { display: flex; align-items: center; gap: 6px; font-size: var(--fs-11); color: var(--text-2); }
+.spec-preview summary { cursor: pointer; color: var(--text-3); font-size: var(--fs-10); text-transform: uppercase; letter-spacing: var(--track); }
+.spec-preview pre {
+  margin: 5px 0 0;
+  padding: 7px;
+  max-height: 180px;
+  overflow: auto;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  font: var(--fs-10)/1.5 var(--mono);
+  user-select: text;
+}
+.armory .armory-source { border-top: 1px solid var(--line-soft); border-bottom: 0; }
+.armory-installed { box-shadow: inset 2px 0 0 var(--green); }

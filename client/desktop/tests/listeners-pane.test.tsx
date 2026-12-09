@@ -14,8 +14,12 @@ const invoke = vi.fn(async (method: string, params: Record<string, unknown>) => 
     return { ok: true, state: params.id === 'a' ? 'down' : 'ok' }
   }
   if (method === 'listener.create') return { listener: { id: 'c' } }
-  if (method === 'listeners.certs') return { certs: [], keys: [], cas: [] }
+  if (method === 'listeners.certs') return { certs: ['a.pem'], keys: ['a.key'], cas: [] }
   if (method === 'listeners.profiles') return { profiles: [] }
+  if (method === 'listeners.get') return {
+    id: 'a', type: 'http', name: 'edge', host: '0.0.0.0', port: 443,
+    enabled: true, tls: { mode: 'none' }
+  }
   return {}
 })
 
@@ -75,10 +79,13 @@ describe('listener pane', () => {
   it('creates from the side sheet', async () => {
     ui()
     fireEvent.click(screen.getByRole('button', { name: 'New listener' }))
-    const sheet = await screen.findByRole('region', { name: 'Create listener' })
+    const sheet = await screen.findByRole('dialog', { name: 'Create listener' })
     expect(sheet).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'new' } })
     fireEvent.change(screen.getByLabelText('Port'), { target: { value: '8443' } })
+    await screen.findByText('a.pem')
+    fireEvent.change(screen.getByLabelText('Certificate'), { target: { value: 'a.pem' } })
+    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'a.key' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('listener.create',
       expect.objectContaining({ spec: expect.objectContaining({ name: 'new' }) })))
@@ -88,7 +95,7 @@ describe('listener pane', () => {
   it('opens edit with delete in the sheet', async () => {
     ui()
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!)
-    expect(await screen.findByRole('region', { name: 'Edit listener' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Edit listener' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
   })
 

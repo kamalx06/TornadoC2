@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
 import Armory from '../src/renderer/src/features/Armory'
 
@@ -44,38 +44,68 @@ describe('armory', () => {
   it('shows the locked source and no URL input', async () => {
     render(<Armory caps={['armory.view', 'armory.manage']}
       onToast={() => undefined} />)
-    await waitFor(() => expect(screen.getByText(/kamalx06\/tornadoc2-armory/)).toBeTruthy())
-    expect(document.querySelectorAll('input').length).toBe(0)
-    expect(screen.getByText(/locked/)).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByText(/kamalx06\/tornadoc2-armory/).length).toBeGreaterThan(0))
+    expect(document.querySelector('input[type="url"]')).toBeNull()
+    expect(screen.getAllByText(/locked/).length).toBeGreaterThan(0)
   })
 
   it('offers install, update and up-to-date states', async () => {
     render(<Armory caps={['armory.view', 'armory.manage']}
       onToast={() => undefined} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy())
-    expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy()
-    const current = screen.getByRole('button', { name: 'Up to date' })
-    expect((current as HTMLButtonElement).disabled).toBe(true)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Install' }).length).toBeGreaterThan(0))
+    expect(screen.getAllByText('current').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('stale').length).toBeGreaterThan(0)
+    const upd = screen.getAllByRole('button', { name: 'Update' })
+      .find((b) => !(b as HTMLButtonElement).disabled) as HTMLButtonElement
+    expect(upd).toBeTruthy()
   })
 
   it('installs and removes with confirmation', async () => {
     render(<Armory caps={['armory.view', 'armory.manage']}
       onToast={() => undefined} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Install' }))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Install' }).length).toBeGreaterThan(0))
+    const okRow = screen.getByText('ok').closest('[role="row"]') as HTMLElement
+    fireEvent.click(within(okRow).getByRole('button', { name: 'Install' }))
     await waitFor(() => expect(invoke).toHaveBeenCalledWith(
       'armory.install', { names: ['ok'], replace: true }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]!)
-    await waitFor(() => expect(window.confirm).toHaveBeenCalled())
+    const oldRow = screen.getByText('old').closest('[role="row"]') as HTMLElement
+    fireEvent.click(within(oldRow).getByRole('button', { name: 'Remove' }))
+    const dlg = await screen.findByRole('dialog')
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(invoke).toHaveBeenCalledWith(
       'armory.uninstall', { names: ['old'], replace: true }))
   })
 
+  it('updates every installed extension', async () => {
+    render(<Armory caps={['armory.view', 'armory.manage']} onToast={() => undefined} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update all' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Update all' }))
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('armory.update', { all: true }))
+  })
+
+  it('shows a per-row server error without dropping the catalogue', async () => {
+    const original = invoke.getMockImplementation()!
+    invoke.mockImplementation(async (method: string) => {
+      if (method === 'armory.install') {
+        return { done: [], failed: [{ error: 'sha256 mismatch' }] }
+      }
+      return original(method)
+    })
+    render(<Armory caps={['armory.view', 'armory.manage']} onToast={() => undefined} />)
+    await waitFor(() => expect(screen.getByText('ok')).toBeTruthy())
+    const row = screen.getByText('ok').closest('[role="row"]') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: 'Install' }))
+    expect(await screen.findByText('sha256 mismatch')).toBeTruthy()
+    expect(screen.getByText('old')).toBeTruthy()
+    invoke.mockImplementation(original)
+  })
+
   it('is read-only without armory.manage', async () => {
     render(<Armory caps={['armory.view']} onToast={() => undefined} />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy())
-    expect((screen.getByRole('button', { name: 'Install' }) as HTMLButtonElement).disabled)
-      .toBe(true)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Install' }).length).toBeGreaterThan(0))
+    for (const b of screen.getAllByRole('button', { name: 'Install' })) {
+      expect((b as HTMLButtonElement).disabled).toBe(true)
+    }
   })
 
   it('has no axe violations', async () => {

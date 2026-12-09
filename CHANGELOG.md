@@ -224,4 +224,10 @@
   inspector section. Toolchain audit cleared the critical/high advisory
   with a patched `tar` override.
 
+- Phase 4.1/4.2: locked-source Armory with filtered catalogue,
+  update-all, inline row errors and confirmed removal; fully type-aware
+  listener sheet with `listeners.get` hydration, running host/port lock,
+  client validation, field-focused server errors, live spec preview and
+  `server_tunnel_ip` in the bridge allowlist.
+
 All earlier changes are in git history.

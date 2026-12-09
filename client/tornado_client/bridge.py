@@ -305,7 +305,7 @@ LISTENER_TYPES = ('http', 'quic', 'websocket', 'dns', 'icmp',
                   'wireguard')
 SPEC_KEYS = ('type', 'name', 'host', 'port', 'public_host', 'enabled',
              'tls', 'profiles', 'domain', 'subnet', 'server_ip',
-             'interface', 'doh_resolver', 'icmp_host', 'smb_pipe')
+             'server_tunnel_ip', 'interface')
 
 
 def m_listener_certs(params):

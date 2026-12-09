@@ -169,6 +169,17 @@ class BridgeTest(TempState):
             self.b.send({'id': mid, 'method': method, 'params': params})
             self.assertEqual(self.b.recv()['code'], 'not_connected')
 
+    def test_listener_spec_keeps_server_tunnel_ip(self):
+        from tornado_client import bridge
+        spec = bridge._clean_spec({
+            'type': 'wireguard', 'name': 'wg', 'port': 51820,
+            'subnet': '10.99.0.0/24', 'server_tunnel_ip': '10.99.0.1',
+            'doh_resolver': 'ignored', 'smb_pipe': 'ignored'
+        })
+        self.assertEqual(spec['server_tunnel_ip'], '10.99.0.1')
+        self.assertNotIn('doh_resolver', spec)
+        self.assertNotIn('smb_pipe', spec)
+
     def test_ai_question_validation(self):
         self.b.open()
         self.b.hello()

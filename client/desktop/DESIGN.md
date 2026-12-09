@@ -63,8 +63,8 @@ tabs also carry the library's keyboard selection shortcuts.
 
 ## Release gate
 
-Phase D runs the full matrix, not a spot check: 209 renderer tests
-(types, reducers, parsers, keyboard, populated axe), 217 server tests,
+Phase D runs the full matrix, not a spot check: 216 renderer tests
+(types, reducers, parsers, keyboard, populated axe), 218 server tests,
 contrast, budget, four viewport cases at 200 %, ruff, both Go builds,
 installer syntax/help, an AppImage build, checksums and a fuse read
 **from inside the extracted AppImage**. `graphify update` closes it.
@@ -84,6 +84,28 @@ installer syntax/help, an AppImage build, checksums and a fuse read
   inline state; failures move focus to the password/config field.
 - Window controls stay in the corner; the background is a drag region.
   The 860 px breakpoint collapses to a single card.
+
+## Armory pane
+
+- Locked source header with branch, short commit, cache age and a stale
+  marker; no editable URL.
+- Grid columns Name/Format/Version/State/Description/Error with filter,
+  installed count, Update index and Update all. Install/Update/Remove
+  are capability-gated and disabled while busy; only removal confirms.
+- Per-row server errors render inline and keep the catalogue; an
+  offline cache shows a warning banner with its age.
+
+## Listener sheet
+
+- The sheet is type-aware and mirrors `_validate_spec`: HTTP/QUIC/
+  WebSocket TLS pools and profiles; DNS domain plus one profile; ICMP
+  public IPv4/port 0/CAP_NET_RAW note; WireGuard subnet, server tunnel
+  IP, interface and CAP_NET_ADMIN note.
+- Edit hydrates from `listeners.get`, locks type and locks host/port
+  while running. Client validation covers names, ports, IPv4/CIDR and
+  required TLS material; server errors map back to the field and focus
+  it. The sheet is dirty-aware, shows a live spec preview and uses
+  `SideSheet` focus trapping.
 
 ## Armory bridge
 

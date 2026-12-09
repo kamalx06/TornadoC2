@@ -153,7 +153,7 @@ export default function Listeners(props: {
         onActivate={(r) => { if (canManage) setSheet(r as Listener) }} />
 
       {sheet && (
-        <ListenerDialog variant="sheet" editing={sheetEditing}
+        <ListenerDialog editing={sheetEditing}
           onClose={() => setSheet(null)}
           onDelete={sheetEditing && canDelete ? () => setDel(sheetEditing) : undefined}
           onDone={(m) => { setSheet(null); report(m, 'ok'); reload() }} />
