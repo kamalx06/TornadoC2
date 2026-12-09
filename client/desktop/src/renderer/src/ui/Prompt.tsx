@@ -38,6 +38,7 @@ export function Confirm(props: {
   yes: string
   onYes: () => void
   onClose: () => void
+  children?: React.ReactNode
 }): JSX.Element {
   return (
     <Dialog
@@ -51,6 +52,7 @@ export function Confirm(props: {
       }
     >
       <p className="muted">{props.body}</p>
+      {props.children}
     </Dialog>
   )
 }

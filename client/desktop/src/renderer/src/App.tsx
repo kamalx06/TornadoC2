@@ -32,6 +32,15 @@ const Ai = lazy(() => import('./features/Ai'))
 const Jobs = lazy(() => import('./features/Jobs'))
 const Creds = lazy(() => import('./features/Creds'))
 const Operators = lazy(() => import('./features/Operators'))
+const Deadman = lazy(() => import('./features/Deadman'))
+const AtRest = lazy(() => import('./features/AtRest'))
+const C2Profiles = lazy(() => import('./features/C2Profiles'))
+const Loot = lazy(() => import('./features/Loot'))
+const Webhooks = lazy(() => import('./features/Webhooks'))
+const Schedules = lazy(() => import('./features/Schedules'))
+const Toolbox = lazy(() => import('./features/Toolbox'))
+const Recipes = lazy(() => import('./features/Recipes'))
+const Extensions = lazy(() => import('./features/Extensions'))
 const BuildDialog = lazy(() => import('./features/BuildDialog'))
 const EventLog = lazy(() => import('./features/EventLog'))
 const TerminalPane = lazy(() => import('./features/Terminal'))
@@ -142,6 +151,9 @@ export default function App(): JSX.Element {
     localStorage.getItem('t2:paletteKey') || 'k')
   const [dialog, setDialog] = useState<'task' | 'tag' | null>(null)
   const [confirmKill, setConfirmKill] = useState(false)
+  const [killScope, setKillScope] = useState('selection')
+  const [killTag, setKillTag] = useState('')
+  const [haltOpen, setHaltOpen] = useState(false)
   const [taskLine, setTaskLine] = useState('')
   const [tag, setTag] = useState('')
   const toastId = useRef(1)
@@ -462,18 +474,24 @@ export default function App(): JSX.Element {
   )
 
   const exportAs = useCallback(
-    async (kind: 'ioc' | 'stix' | 'report') => {
+    async (kind: 'ioc' | 'stix' | 'report' | 'mitre') => {
       try {
         const body = await window.t2.invoke(
           kind === 'report' ? 'report' : `export.${kind}`, {})
         if (!body.ok) throw new Error(body.error ?? 'export failed')
-        const data = body.result as { csv?: string; bundle?: unknown; markdown?: string }
+        const data = body.result as {
+          csv?: string; bundle?: unknown; markdown?: string
+          mitre?: unknown
+        }
         const text =
           kind === 'ioc' ? (data.csv ?? '')
             : kind === 'stix' ? JSON.stringify(data.bundle, null, 2)
-              : (data.markdown ?? '')
+              : kind === 'mitre' ? JSON.stringify(data.mitre, null, 2)
+                : (data.markdown ?? '')
         const name =
-          kind === 'ioc' ? 'iocs.csv' : kind === 'stix' ? 'stix.json' : 'report.md'
+          kind === 'ioc' ? 'iocs.csv'
+            : kind === 'stix' ? 'stix.json'
+              : kind === 'mitre' ? 'mitre.json' : 'report.md'
         const saved = await window.t2.saveFile(name, text)
         if (saved) toast(`saved ${saved}`, 'ok')
       } catch (e) {
@@ -620,6 +638,24 @@ export default function App(): JSX.Element {
         return <Creds onToast={toast} />
       case 'operators':
         return <Operators caps={caps} me={ident?.name} onToast={toast} />
+      case 'deadman':
+        return <Deadman caps={caps} onToast={toast} />
+      case 'atrest':
+        return <AtRest onToast={toast} />
+      case 'c2profiles':
+        return <C2Profiles onToast={toast} />
+      case 'loot':
+        return <Loot onToast={toast} />
+      case 'webhooks':
+        return <Webhooks onToast={toast} />
+      case 'schedules':
+        return <Schedules beacon={selected} onToast={toast} />
+      case 'toolbox':
+        return <Toolbox beacon={selected} onToast={toast} />
+      case 'recipes':
+        return <Recipes onToast={toast} onRun={openConsole} />
+      case 'extensions':
+        return <Extensions beacon={selected} onToast={toast} />
       case 'events':
         return <EventLog enabled={!safe} onToast={toast} />
       case 'settings':
@@ -646,7 +682,14 @@ export default function App(): JSX.Element {
       { kind: 'sep' as const, id: 'f1' },
       { kind: 'item' as const, id: 'ioc', label: 'Export IOCs…', onSelect: () => void exportAs('ioc') },
       { kind: 'item' as const, id: 'stix', label: 'Export STIX…', onSelect: () => void exportAs('stix') },
+      { kind: 'item' as const, id: 'mitre', label: 'Export MITRE…', onSelect: () => void exportAs('mitre') },
       { kind: 'item' as const, id: 'report', label: 'Export report…', onSelect: () => void exportAs('report') },
+      ...(can('deadman.halt')
+        ? [
+            { kind: 'sep' as const, id: 'fh' },
+            { kind: 'item' as const, id: 'halt', label: 'Halt teamserver…', onSelect: () => setHaltOpen(true) }
+          ]
+        : []),
       { kind: 'sep' as const, id: 'f2' },
       { kind: 'item' as const, id: 'disconnect', label: 'Disconnect', onSelect: () => void disconnect() },
       { kind: 'item' as const, id: 'quit', label: 'Quit', hint: '⌘Q', onSelect: () => void window.t2.windowControl('close') }
@@ -1076,9 +1119,49 @@ export default function App(): JSX.Element {
 
       {confirmKill && (
         <Confirm title="Kill beacons" yes="Kill"
-          body={`Queue self-destruct on ${ids.length} beacon(s)?`}
+          body={`Queue self-destruct — ${killScope === 'selection' ? `${ids.length} selected` : `scope ${killScope}`}.`}
           onClose={() => setConfirmKill(false)}
-          onYes={() => { setConfirmKill(false); void bulk('kill', {}) }} />
+          onYes={() => {
+            const scope = killScope
+            setConfirmKill(false)
+            if (scope === 'selection') { void bulk('kill', {}); return }
+            void invoke<{ matched: number }>('killall', {
+              scope, tag: killTag
+            }).then((r) => toast(`kill queued for ${r.matched} beacon(s)`, 'ok'))
+              .catch((e: Error) => toast(e.message, 'err'))
+          }}>
+          <div className="quick">
+            <label className="small">scope
+              <select className="ui-input" value={killScope}
+                aria-label="Kill scope"
+                onChange={(e) => setKillScope(e.target.value)}>
+                <option value="selection">selection</option>
+                <option value="stale">stale</option>
+                <option value="tag">tag</option>
+                <option value="all">all</option>
+              </select>
+            </label>
+            {killScope === 'tag' && (
+              <label className="small">tag
+                <input className="ui-input" value={killTag}
+                  aria-label="Kill tag"
+                  onChange={(e) => setKillTag(e.target.value)} />
+              </label>
+            )}
+          </div>
+        </Confirm>
+      )}
+
+      {haltOpen && (
+        <Confirm title="Halt the teamserver?" yes="Halt"
+          body="Listeners stop and the shutdown sequence runs. Connected operators are dropped."
+          onClose={() => setHaltOpen(false)}
+          onYes={() => {
+            setHaltOpen(false)
+            void invoke('deadman', { op: 'halt' }, 120_000)
+              .then(() => toast('teamserver halted', 'ok'))
+              .catch((e: Error) => toast(e.message, 'err'))
+          }} />
       )}
 
       {about && (

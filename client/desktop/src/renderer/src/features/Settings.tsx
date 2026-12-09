@@ -22,12 +22,24 @@ export default function Settings(props: {
 }): JSX.Element {
   const [armory, setArmory] = useState<{ repo?: string; branch?: string } | null>(null)
   const [diagMsg, setDiagMsg] = useState('')
+  const [mp, setMp] = useState<boolean | null>(null)
 
   useEffect(() => {
     void invoke('armory.installed')
       .then((r) => setArmory(r as { repo?: string; branch?: string }))
       .catch(() => setArmory(null))
+    void invoke('multiplayer', { op: 'status' })
+      .then((r) => setMp(Boolean((r as { enabled?: boolean }).enabled)))
+      .catch(() => setMp(null))
   }, [])
+
+  const toggleMp = async (): Promise<void> => {
+    if (mp === null) return
+    try {
+      await invoke('multiplayer', { op: 'toggle', enabled: !mp })
+      setMp(!mp)
+    } catch (e) { setDiagMsg((e as Error).message) }
+  }
 
   const diagnostics = (): string => buildDiagnostics({
     version: props.version,
@@ -113,6 +125,18 @@ export default function Settings(props: {
           Read-only and pinned in the bridge. The archive and index are
           fetched from this origin only.
         </p>
+
+        <h3>Multiplayer</h3>
+        <div className="quick">
+          <span className="status-pill" data-tone={mp ? 'ok' : 'idle'}>
+            {mp === null ? 'unavailable' : mp ? 'enabled' : 'disabled'}
+          </span>
+          {props.ident?.role === 'admin' && mp !== null && (
+            <button className="btn" onClick={() => void toggleMp()}>
+              {mp ? 'Disable remote operators' : 'Enable remote operators'}
+            </button>
+          )}
+        </div>
 
         <h3>AI provider</h3>
         <AiForm />

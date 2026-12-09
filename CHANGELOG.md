@@ -45,6 +45,17 @@
 - Overhaul Phase 4.6: Settings keeps appearance, connection and AI,
   and adds a redacted diagnostics copy/save bundle plus the read-only,
   locked armory source.
+- Overhaul Phase 5: parity gate — every catalogue entry and bridge
+  method is mapped in `parity.ts` and enforced by
+  `tests_py/parity_manifest.py`. New panels: Deadman, At-rest, C2
+  Profiles, Loot, Webhooks, Schedules, Extensions, Toolbox (quick
+  verbs, global notes, history) and Recipes; killall scope filters and
+  File → Halt; audit verify/checkpoint and MITRE export actions; graph
+  path/tree/summary query bar; admin multiplayer status/toggle with
+  server endpoint. CLI gains `targets --sort/--filter`,
+  `screen capture|watch`, `events tail`, `listeners health --watch`,
+  `layout save|load`, `info --copy`, `ps --table|--json` and the
+  `armory installed` alias.
 
 ## 0.9.0
 - Feature-pruned agent builds; unused transports, evasion, WASM and Jump code excluded.

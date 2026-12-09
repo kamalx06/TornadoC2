@@ -67,18 +67,20 @@ export function defaultModelFor(id: WorkspaceId): DockModel {
   switch (id) {
     case 'w1':
       return grid(['screen', 'graph'], 'screen',
-        ['processes', 'files', 'network'], 'processes')
+        ['processes', 'files', 'network', 'extensions'], 'processes')
     case 'w2':
       return {
         version: 1,
         root: tabset('center', 100,
-          ['listeners', 'armory', 'creds', 'operators', 'settings'], 'listeners')
+          ['listeners', 'armory', 'creds', 'operators', 'deadman',
+            'atrest', 'c2profiles', 'settings'], 'listeners')
       }
     case 'w3':
       return {
         version: 1,
         root: tabset('center', 100,
-          ['events', 'chat', 'audit', 'jobs', 'ai'], 'events')
+          ['events', 'chat', 'audit', 'jobs', 'loot', 'webhooks',
+            'schedules', 'toolbox', 'recipes', 'ai'], 'events')
       }
     case 'w4':
       return {

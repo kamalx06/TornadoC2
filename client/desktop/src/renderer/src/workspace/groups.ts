@@ -18,7 +18,7 @@ export const GROUPS: Record<GroupId, GroupMeta> = {
   },
   host: {
     label: 'Host', glyph: '❯', hint: 'Inspect, console and host data',
-    panels: ['inspector', 'terminal', 'screen', 'processes', 'files', 'network']
+    panels: ['inspector', 'terminal', 'screen', 'processes', 'files', 'network', 'extensions']
   },
   topology: {
     label: 'Topology', glyph: '⌁', hint: 'Graph and engagement model',
@@ -26,11 +26,11 @@ export const GROUPS: Record<GroupId, GroupMeta> = {
   },
   assets: {
     label: 'Assets', glyph: '◈', hint: 'Listeners, armory, credentials and AI',
-    panels: ['listeners', 'armory', 'creds', 'operators', 'ai']
+    panels: ['listeners', 'armory', 'creds', 'operators', 'deadman', 'atrest', 'c2profiles', 'ai']
   },
   activity: {
     label: 'Activity', glyph: '▒', hint: 'Events, audit, jobs and chat',
-    panels: ['events', 'audit', 'jobs', 'chat']
+    panels: ['events', 'audit', 'jobs', 'chat', 'loot', 'webhooks', 'schedules', 'toolbox', 'recipes']
   },
   system: {
     label: 'System', glyph: '⚙', hint: 'Console settings',

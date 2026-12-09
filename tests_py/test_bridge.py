@@ -226,6 +226,30 @@ class BridgeTest(TempState):
                      'params': {}})
         self.assertEqual(self.b.recv()['code'], 'not_connected')
 
+    def test_phase5_validation(self):
+        self.b.open()
+        self.b.hello()
+        for mid, method, params in (
+                (70, 'deadman', {'op': 'nope'}),
+                (71, 'atrest', {'action': 'nope'}),
+                (72, 'loot', {'op': 'nope'}),
+                (73, 'loot', {'op': 'delete'}),
+                (74, 'schedule', {'op': 'list'}),
+                (75, 'extension', {'id': 1, 'op': 'nope'}),
+                (76, 'multiplayer', {'op': 'toggle', 'enabled': 'yes'}),
+                (77, 'killall', {'scope': 'nope'}),
+                (78, 'killall', {'scope': 'tag'}),
+                (79, 'publish', {}),
+                (80, 'notes.add', {}),
+                (81, 'webhooks', {'op': 'remove'}),
+                (82, 'recipes.get', {}),
+                (83, 'deadman', {'op': 'arm'})):
+            self.b.send({'id': mid, 'method': method, 'params': params})
+            self.assertEqual(self.b.recv()['code'], 'bad_params')
+        self.b.send({'id': 84, 'method': 'multiplayer',
+                     'params': {'op': 'status'}})
+        self.assertEqual(self.b.recv()['code'], 'not_connected')
+
     def test_chat_and_note_validation(self):
         self.b.open()
         self.b.hello()

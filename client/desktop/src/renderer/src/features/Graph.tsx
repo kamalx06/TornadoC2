@@ -4,7 +4,7 @@ import {
   forceX, forceY, type SimulationLinkDatum, type SimulationNodeDatum
 } from 'd3-force'
 import type { Graph } from '../../../shared/ipc'
-import { usePoll } from '../hooks'
+import { usePoll, invoke } from '../hooks'
 import {
   EDGE_COLORS, EDGE_LABELS, buildView, nodeSummary,
   type VizLink, type VizNode
@@ -29,6 +29,8 @@ export default function GraphView(props: {
   const [focus, setFocus] = useState<string | null>(null)
   const [cluster, setCluster] = useState(true)
   const [hover, setHover] = useState<{ x: number; y: number; text: string } | null>(null)
+  const [q, setQ] = useState('')
+  const [out, setOut] = useState('')
   const [size, setSize] = useState({ w: 900, h: 520 })
   const wrap = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -290,6 +292,24 @@ export default function GraphView(props: {
           All clusters
         </button>}
         <ToolbarSpacer />
+        <input className="ui-input dock-filter" value={q}
+          placeholder="path 1 2 · tree · summary" aria-label="Graph query"
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            const parts = q.trim().split(/\s+/)
+            const mode = parts[0]
+            if (mode === 'path' && parts.length === 3) {
+              void invoke('graph', {
+                mode: 'path', src: Number(parts[1]), dst: Number(parts[2])
+              }).then((r) => setOut((r as { text?: string }).text ?? ''))
+                .catch((err: Error) => setOut(err.message))
+            } else if (mode === 'tree' || mode === 'summary') {
+              void invoke('graph', { mode }).then((r) =>
+                setOut((r as { text?: string }).text ?? ''))
+                .catch((err: Error) => setOut(err.message))
+            }
+          }} />
         <span className="muted small graph-focus">
           {viz.clustered ? 'clustered' : `${viz.nodes.length} drawn`}
         </span>
@@ -303,6 +323,15 @@ export default function GraphView(props: {
       </Toolbar>
 
       {error && <div className="banner err" role="alert">{error}</div>}
+      {out && (
+        <div className="graph-out">
+          <div className="quick">
+            <b className="small mono">query result</b>
+            <button className="btn tiny" onClick={() => setOut('')}>Close</button>
+          </div>
+          <pre className="mono small">{out}</pre>
+        </div>
+      )}
       {total > 2000 && (
         <div className="banner">
           {total.toLocaleString()} sessions — clustered view; double-click a

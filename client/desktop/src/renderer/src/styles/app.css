@@ -1229,6 +1229,32 @@ html[data-platform='darwin'] .titlebar { padding-left: 86px; }
   letter-spacing: var(--track);
 }
 .diag-facts dd { margin: 0; font-size: var(--fs-12); }
+
+/* ---- phase 5 tools --------------------------------------------- */
+.tool-body { flex: 1; min-height: 0; overflow: auto; padding: 8px var(--pad) 14px; display: grid; gap: 8px; align-content: start; }
+.inline-field { display: inline-grid; min-width: 120px; }
+.recipe { border: 1px solid var(--line); background: var(--bg-panel); }
+.recipe-head {
+  display: flex; align-items: baseline; gap: 8px; width: 100%;
+  border: 0; background: none; color: inherit; text-align: left;
+  padding: 6px 8px; cursor: pointer; font-size: var(--fs-12);
+}
+.recipe-head:hover { background: var(--bg-hover); }
+.recipe-head b { flex: 1; }
+.recipe-body { display: grid; gap: 6px; padding: 0 8px 9px; }
+.recipe-line { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 3fr) auto auto; gap: 6px; align-items: center; }
+.recipe-line code { overflow-wrap: anywhere; }
+.note-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.note { border-left: 2px solid var(--line-strong); padding-left: 8px; }
+.note p { margin: 2px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.history-list { margin: 0; padding-left: 22px; }
+.profile-raw { border: 1px solid var(--line); background: var(--bg-panel); padding: 6px 8px; margin-top: 6px; }
+.profile-raw pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.graph-out {
+  border-bottom: 1px solid var(--line); background: var(--bg-panel);
+  padding: 5px var(--pad); max-height: 30vh; overflow: auto;
+}
+.graph-out pre { margin: 4px 0 0; white-space: pre-wrap; }
 .pane-loading {
   display: grid;
   place-items: center;

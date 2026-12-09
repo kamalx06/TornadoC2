@@ -109,12 +109,12 @@ def _human_bytes(n: int) -> str:
 # warning when it falls back.
 
 FALLBACK_META = [
-    'help', 'beacons', 'bl', 'use', 'detach', 'info', 'caps',
+    'help', 'beacons', 'bl', 'targets', 'use', 'detach', 'info', 'caps',
     'audit', 'chat', 'history', 'jobs', 'clear', 'exit', 'quit',
     'build', 'c2-profiles', 'c2p', 'bofs', 'creds', 'notes',
     'webhooks', 'operators', 'op', 'killall', 'recipes',
     'deadman', 'halt', 'loot', 'lootstore',
-    'listeners', 'listener',
+    'listeners', 'listener', 'screen', 'events', 'layout',
 ]
 
 FALLBACK_BEACON = [
@@ -2009,14 +2009,20 @@ class Client:
                     self._cmd_export(parts)
                 elif cmd == 'bulk':
                     self._cmd_bulk(parts)
-                elif cmd in ('beacons', 'bl'):
-                    self._cmd_beacons()
+                elif cmd in ('beacons', 'bl', 'targets'):
+                    self._cmd_beacons(parts)
+                elif cmd == 'screen' and self.current_beacon:
+                    self._cmd_screen(parts)
+                elif cmd == 'events':
+                    self._cmd_events(parts)
+                elif cmd == 'layout':
+                    self._cmd_layout(parts)
                 elif cmd == 'use':
                     self._cmd_use(parts)
                 elif cmd == 'detach':
                     self._cmd_detach()
                 elif cmd == 'info' and not self.current_beacon:
-                    self._cmd_info()
+                    self._cmd_info(parts)
                 elif cmd == 'caps':
                     self._cmd_caps()
                 elif cmd == 'audit':
@@ -3821,7 +3827,7 @@ class Client:
                   f"{c['reset']}")
             return
 
-        if sub == 'list-installed':
+        if sub in ('list-installed', 'installed'):
             ins = _arm.installed()
             if not ins:
                 print(f"  {c['dim']}(nothing installed){c['reset']}")
@@ -4222,6 +4228,15 @@ class Client:
             self._listeners_create(parts[2].lower(), parts[3:])
             return
 
+        if sub == 'health':
+            probe = None
+            if '--probe' in parts:
+                idx = parts.index('--probe')
+                if idx + 1 < len(parts):
+                    probe = parts[idx + 1]
+            self._listeners_health(probe, '--watch' in parts)
+            return
+
         if sub in ('start', 'stop', 'delete', 'edit'):
             if len(parts) < 3:
                 print(f"{c['red']}usage: listeners {sub} "
@@ -4232,6 +4247,52 @@ class Client:
 
         print(f"{c['red']}unknown listeners subcommand: {sub}"
               f"{c['reset']}")
+
+    def _listeners_health(self, probe=None, watch=False):
+        """Print listener health, optionally probing one or looping."""
+        c = CLR
+        marks = {'ok': '█', 'degraded': '▓', 'down': '░', 'unknown': '·'}
+
+        def one_round():
+            try:
+                if probe:
+                    self.tp.post('/api/v1/listeners/health/probe',
+                                 {'listener': probe})
+                r = self.tp.post('/api/v1/listeners/health', {})
+            except Exception as exc:
+                print(f"{c['red']}health failed: {exc}{c['reset']}")
+                return False
+            rows = r.get('listeners') or []
+            if not rows:
+                print(f"  {c['dim']}(no listeners){c['reset']}")
+                return True
+            for lst in rows:
+                state = lst.get('health') or 'unknown'
+                col = {'ok': c['green'], 'degraded': c['yellow'],
+                       'down': c['red']}.get(state, c['dim'])
+                spark = ''.join(
+                    marks.get(h.get('state', 'unknown'), '·')
+                    for h in (lst.get('history') or [])[-20:])
+                ms = lst.get('probe_ms')
+                err = lst.get('last_error') or ''
+                print(f"  {col}{marks.get(state, '·')} "
+                      f"{state:<9}{c['reset']}"
+                      f"{lst.get('name') or lst.get('id')} "
+                      f"{c['dim']}{lst.get('host')}:{lst.get('port')}"
+                      f"  {ms if ms is not None else '-'}ms  "
+                      f"{spark}{c['reset']}")
+                if err:
+                    print(f"    {c['red']}{err[:120]}{c['reset']}")
+            return True
+
+        if not one_round() or not watch:
+            return
+        try:
+            while True:
+                time.sleep(3)
+                one_round()
+        except KeyboardInterrupt:
+            print(f"\n  {c['dim']}watch stopped{c['reset']}")
 
     def _listeners_resolve(self, ref):
         """Resolve an id or a name to a listener config dict."""
@@ -7094,7 +7155,27 @@ class Client:
                   f"{', '.join('#' + str(x) for x in r['failed'])}"
                   f"{c['reset']}")  
 
-    def _cmd_beacons(self):
+    def _cmd_beacons(self, parts=None):
+        parts = parts or []
+        sort_key = 'id'
+        needle = ''
+        i = 1
+        while i < len(parts):
+            p = parts[i]
+            if p == '--sort' and i + 1 < len(parts):
+                sort_key = parts[i + 1].lower()
+                i += 2
+                continue
+            if p == '--filter' and i + 1 < len(parts):
+                needle = parts[i + 1].lower()
+                i += 2
+                continue
+            i += 1
+        if sort_key not in ('id', 'name', 'age', 'severity'):
+            print(f"{CLR['red']}--sort: id, name, age or severity"
+                  f"{CLR['reset']}")
+            return
+
         payload = {'current': self.current_beacon}
         try:
             beacons = self.tp.post('/api/v1/beacons', payload)
@@ -7107,15 +7188,37 @@ class Client:
         self._beacon_cache = list(beacons)
 
         c = CLR
+        if needle:
+            def hay(b):
+                return ' '.join(str(b.get(k) or '') for k in (
+                    'id', 'display_name', 'alias', 'os', 'last_addr',
+                    'privilege', 'integrity')).lower()
+            beacons = [b for b in beacons if needle in hay(b)]
         if not beacons:
             print(f"  {c['dim']}no beacons registered{CLR['reset']}")
             return
 
-        beacons = sorted(beacons, key=lambda b: b['id'])
+        if sort_key == 'name':
+            beacons = sorted(beacons, key=lambda b: (
+                str(b.get('display_name') or '').lower(), b['id']))
+        elif sort_key == 'age':
+            beacons = sorted(beacons, key=lambda b: (
+                b.get('last_seen_age') or 0, b['id']))
+        elif sort_key == 'severity':
+            beacons = sorted(beacons, key=lambda b: (
+                not b.get('elevated'), not b.get('alive'),
+                b.get('last_seen_age') or 0, b['id']))
+        else:
+            beacons = sorted(beacons, key=lambda b: b['id'])
         alive = sum(1 for b in beacons if b['alive'])
         stale = len(beacons) - alive
 
-        _header(f'BEACONS  ·  {alive} alive  ·  {stale} stale')
+        extra = ''
+        if sort_key != 'id':
+            extra += f'  ·  sort {sort_key}'
+        if needle:
+            extra += f'  ·  filter {needle!r}'
+        _header(f'BEACONS  ·  {alive} alive  ·  {stale} stale{extra}')
 
         W_ID    = 5
         W_NAME  = 24
@@ -7235,6 +7338,193 @@ class Client:
             return None
         return _scan(self._beacon_cache)
 
+    def _cmd_screen(self, parts):
+        """screen capture [path] | screen watch [interval]"""
+        c = CLR
+        sub = parts[1].lower() if len(parts) > 1 else 'capture'
+        if sub not in ('capture', 'watch'):
+            print(f"{c['red']}usage: screen capture [path] | "
+                  f"screen watch [seconds]{c['reset']}")
+            return
+
+        def grab(path=None):
+            out, err, _ = self._send_and_wait(
+                'screenshot', [], timeout=90)
+            if err:
+                print(f"{c['red']}capture failed: {err}{c['reset']}")
+                return None
+            data = (out or b'').strip()
+            if not data:
+                print(f"{c['red']}capture returned no bytes"
+                      f"{c['reset']}")
+                return None
+            target = path or (
+                f"screenshot-{self.current_beacon}-"
+                f"{int(time.time())}.png")
+            try:
+                with open(target, 'wb') as fh:
+                    fh.write(_b64.b64decode(data))
+            except Exception as exc:
+                print(f"{c['red']}write failed: {exc}{c['reset']}")
+                return None
+            return target
+
+        if sub == 'capture':
+            path = parts[2] if len(parts) > 2 else None
+            got = grab(path)
+            if got:
+                print(f"  {c['green']}saved {got}{c['reset']}")
+            return
+
+        every = 5
+        if len(parts) > 2:
+            try:
+                every = max(1, min(int(parts[2]), 3600))
+            except ValueError:
+                pass
+        print(f"  {c['dim']}watching every {every}s — Ctrl+C "
+              f"stops{c['reset']}")
+        try:
+            while True:
+                got = grab()
+                if got:
+                    print(f"  {time.strftime('%H:%M:%S')} {got}")
+                time.sleep(every)
+        except KeyboardInterrupt:
+            print(f"\n  {c['dim']}watch stopped{c['reset']}")
+
+    def _cmd_events(self, parts):
+        """events tail [--level L] [--source S] [--follow]"""
+        c = CLR
+        levels = ''
+        source = ''
+        follow = False
+        limit = 100
+        i = 1
+        while i < len(parts):
+            p = parts[i]
+            if p == '--level' and i + 1 < len(parts):
+                levels = parts[i + 1].lower()
+                i += 2
+                continue
+            if p == '--source' and i + 1 < len(parts):
+                source = parts[i + 1].lower()
+                i += 2
+                continue
+            if p == '--follow':
+                follow = True
+                i += 1
+                continue
+            if p.isdigit():
+                limit = max(1, min(int(p), 500))
+            i += 1
+
+        since = 0
+        first = True
+        level_set = {x for x in levels.split(',') if x}
+        try:
+            while True:
+                body = {'limit': limit, 'wait': 2 if follow else 0}
+                if not first:
+                    body['since'] = since
+                rows = self.tp.post('/api/v1/events', body)
+                first = False
+                for e in rows.get('events') or []:
+                    since = max(since, int(e.get('seq') or 0))
+                    level = str(e.get('level') or 'info')
+                    src = str(e.get('source') or '?')
+                    if level_set and level not in level_set:
+                        continue
+                    if source and src != source:
+                        continue
+                    stamp = time.strftime(
+                        '%H:%M:%S',
+                        time.localtime(float(e.get('ts') or 0)))
+                    col = {'err': c['red'], 'warn': c['yellow']}.get(
+                        level, c['dim'])
+                    print(f"  {c['dim']}{stamp}{c['reset']} "
+                          f"{col}{src:<8}{c['reset']} "
+                          f"{e.get('text', '')}")
+                if not follow:
+                    return
+        except KeyboardInterrupt:
+            print(f"\n  {c['dim']}follow stopped{c['reset']}")
+
+    def _layout_dir(self):
+        path = os.path.join(
+            os.path.expanduser('~'), '.config', 'tornadoc2', 'layouts')
+        os.makedirs(path, mode=0o700, exist_ok=True)
+        return path
+
+    def _cmd_layout(self, parts):
+        """layout save <name> | load <name> | list | reset [name]"""
+        import json
+        c = CLR
+        sub = parts[1].lower() if len(parts) > 1 else 'list'
+        base = self._layout_dir()
+
+        def path_of(name):
+            safe = ''.join(
+                ch for ch in name if ch.isalnum() or ch in '-_.') or '-'
+            return os.path.join(base, safe + '.json')
+
+        if sub == 'save':
+            name = parts[2] if len(parts) > 2 else 'default'
+            blob = {
+                'beacon': self.current_beacon,
+                'socks_port': self._socks_port
+                if hasattr(self, '_socks_port') else 1080,
+                'ts': time.time(),
+            }
+            try:
+                with open(path_of(name), 'w', encoding='utf-8') as fh:
+                    json.dump(blob, fh, indent=2)
+                os.chmod(path_of(name), 0o600)
+                print(f"  {c['green']}saved layout {name}{c['reset']}")
+            except OSError as exc:
+                print(f"{c['red']}{exc}{c['reset']}")
+            return
+
+        if sub == 'list':
+            try:
+                names = sorted(
+                    f[:-5] for f in os.listdir(base)
+                    if f.endswith('.json'))
+            except OSError:
+                names = []
+            if not names:
+                print(f"  {c['dim']}(no saved layouts){c['reset']}")
+            for n in names:
+                print(f"  {n}")
+            return
+
+        if sub == 'reset':
+            name = parts[2] if len(parts) > 2 else 'default'
+            try:
+                os.remove(path_of(name))
+                print(f"  {c['green']}removed layout {name}"
+                      f"{c['reset']}")
+            except OSError:
+                print(f"  {c['dim']}no such layout{c['reset']}")
+            return
+
+        if sub == 'load':
+            name = parts[2] if len(parts) > 2 else 'default'
+            try:
+                with open(path_of(name), encoding='utf-8') as fh:
+                    blob = json.load(fh)
+            except (OSError, ValueError):
+                print(f"{c['red']}no such layout{c['reset']}")
+                return
+            beacon = blob.get('beacon')
+            if beacon:
+                self._cmd_use(['use', str(beacon)])
+            print(f"  {c['green']}loaded layout {name}{c['reset']}")
+            return
+
+        print(f"{c['red']}usage: layout save|load|list|reset "
+              f"[name]{c['reset']}")
+
     def _cmd_use(self, parts):
         if len(parts) < 2:
             self._cmd_detach()
@@ -7302,13 +7592,48 @@ class Client:
         self._load_commands()
         print(f"{CLR['dim']}detached{CLR['reset']}")
 
-    def _cmd_info(self):
+    def _copy_text(self, text):
+        """Best-effort clipboard write: wl-copy, xclip, xsel, OSC52."""
+        import shutil
+        import subprocess
+        for prog, args in (
+                ('wl-copy', ['wl-copy']),
+                ('xclip', ['xclip', '-selection', 'clipboard']),
+                ('xsel', ['xsel', '--clipboard', '--input'])):
+            if shutil.which(prog):
+                try:
+                    subprocess.run(args, input=text.encode('utf-8'),
+                                   check=True, timeout=5)
+                    return True
+                except Exception:
+                    continue
+        try:
+            payload = _b64.b64encode(text.encode('utf-8')).decode('ascii')
+            sys.stdout.write(f'\033]52;c;{payload}\a')
+            sys.stdout.flush()
+            return True
+        except Exception:
+            return False
+
+    def _cmd_info(self, parts=None):
+        parts = parts or []
         c = CLR
-        print(f"  {c['dim']}operator {c['reset']}"
-              f"{c['green']}{self.name}{c['reset']}")
-        print(f"  {c['dim']}role     {c['reset']}{self.role}")
-        print(f"  {c['dim']}server   {c['reset']}"
-              f"{self.cfg['server_host']}:{self.cfg['server_port']}")
+        lines = [
+            f'operator {self.name}',
+            f'role     {self.role}',
+            f'server   {self.cfg["server_host"]}:{self.cfg["server_port"]}',
+        ]
+        if '--copy' in parts:
+            if self._copy_text('\n'.join(lines)):
+                print(f"  {c['green']}copied identity to the clipboard"
+                      f"{c['reset']}")
+            else:
+                print(f"  {c['yellow']}no clipboard tool available"
+                      f"{c['reset']}")
+            return
+        for ln in lines:
+            key, _, val = ln.partition(' ')
+            print(f"  {c['dim']}{key:<9}{c['reset']}{val}")
 
     def _cmd_caps(self):
         if not self.caps:
@@ -7421,6 +7746,42 @@ class Client:
     # ------------------------------------------------------------------
     # Beacon dispatch
 
+    def _cmd_ps_table(self, parts):
+        """ps --table | ps --json — render the process list as data.
+
+        The agent returns the native list verbatim. This only shapes
+        it client-side; `ps` without a flag is unchanged.
+        """
+        import json
+        c = CLR
+        out, err, _ = self._send_and_wait('ps', [], timeout=90)
+        if err or out is None:
+            print(f"{c['red']}ps failed: {err or 'no output'}"
+                  f"{c['reset']}")
+            return
+        raw = out.decode('utf-8', 'replace').splitlines()
+        rows = []
+        for line in raw:
+            line = line.rstrip()
+            if not line:
+                continue
+            cols = [x for x in line.split('  ') if x.strip()]
+            if not cols:
+                continue
+            rows.append(cols)
+        if '--json' in parts:
+            print(json.dumps(rows, indent=2))
+            return
+        if not rows:
+            print(f"  {c['dim']}(no processes){c['reset']}")
+            return
+        width = max(len(r[0]) for r in rows)
+        width = min(width, 24)
+        for cols in rows:
+            head = cols[0]
+            rest = ' '.join(cols[1:])
+            print(f"  {c['cyan']}{head:<{width}}{c['reset']}  {rest}")
+
     def _cmd_beacon(self, parts):
         """Dispatcher for attached-beacon commands.
 
@@ -7432,6 +7793,11 @@ class Client:
         the console.
         """
         verb = parts[0].lower()
+
+        if verb == 'ps' and any(
+                f in ('--table', '--json') for f in parts[1:]):
+            self._cmd_ps_table(parts)
+            return
 
         if verb == 'export':
             self._cmd_export(parts)

@@ -17,10 +17,16 @@ describe('workspaces', () => {
     expect(new Set(tabs('w1')).size).toBe(tabs('w1').length)
     expect(tabs('w1')).toEqual(expect.arrayContaining([
       'screen', 'graph', 'terminal', 'processes', 'files', 'network',
-      'targets', 'inspector'
+      'targets', 'inspector', 'extensions'
     ]))
-    expect(tabs('w2')).toEqual(['listeners', 'armory', 'creds', 'operators', 'settings'])
-    expect(tabs('w3')).toEqual(['events', 'chat', 'audit', 'jobs', 'ai'])
+    expect(tabs('w2')).toEqual([
+      'listeners', 'armory', 'creds', 'operators', 'deadman',
+      'atrest', 'c2profiles', 'settings'
+    ])
+    expect(tabs('w3')).toEqual([
+      'events', 'chat', 'audit', 'jobs', 'loot', 'webhooks',
+      'schedules', 'toolbox', 'recipes', 'ai'
+    ])
     expect(tabs('w4')).toEqual(['targets-intel', 'engagement'])
   })
 

@@ -1176,6 +1176,311 @@ def m_operators_export(params):
     return SESSION.get('/api/v1/operators/export', body, timeout=60)
 
 
+def m_notes(params):
+    op = str(params.get('op') or 'list').lower()
+    if op not in ('list', 'search', 'add'):
+        raise BridgeError('bad notes op', 'bad_params')
+    body = {'op': op}
+    if op == 'search':
+        term = str(params.get('term') or '').strip()
+        if not term:
+            raise BridgeError('search term required', 'bad_params')
+        body['term'] = term[:200]
+    if op == 'add':
+        text = str(params.get('text') or '').strip()
+        if not text:
+            raise BridgeError('note text required', 'bad_params')
+        body['text'] = text[:4096]
+        tags = params.get('tags')
+        if isinstance(tags, list):
+            body['tags'] = [str(t)[:32] for t in tags][:8]
+    return SESSION.get('/api/v1/notes', body)
+
+
+def m_history_list(params):
+    """Return the client-side command history file."""
+    try:
+        limit = max(1, min(int(params.get('limit') or 50), 500))
+    except (TypeError, ValueError):
+        raise BridgeError('limit must be an integer', 'bad_params')
+    from tornadoc2_mcp.paths import HISTORY_FILE
+    try:
+        with open(str(HISTORY_FILE), encoding='utf-8') as fh:
+            lines = [ln.rstrip('\n') for ln in fh]
+    except OSError:
+        return {'lines': [], 'total': 0}
+    lines = [ln for ln in lines if ln.strip()]
+    return {'lines': lines[-limit:], 'total': len(lines)}
+
+
+_DEADMAN_OPS = {
+    'status': ('/api/v1/deadman/status', ()),
+    'disable': ('/api/v1/deadman/disable', ()),
+    'halt': ('/api/v1/deadman/halt', ()),
+}
+
+
+def m_deadman(params):
+    op = str(params.get('op') or 'status').lower()
+    if op in _DEADMAN_OPS:
+        path = _DEADMAN_OPS[op][0]
+        return SESSION.get(path, {}, timeout=120)
+    if op == 'arm':
+        duration = str(params.get('duration') or '').strip()
+        if not duration:
+            raise BridgeError('duration required', 'bad_params')
+        return SESSION.get('/api/v1/deadman/arm',
+                           {'duration': duration}, timeout=60)
+    if op == 'reset':
+        duration = str(params.get('duration') or '').strip()
+        if not duration:
+            raise BridgeError('duration required', 'bad_params')
+        return SESSION.get('/api/v1/deadman/reset',
+                           {'duration': duration}, timeout=60)
+    if op == 'warn':
+        return SESSION.get('/api/v1/deadman/warn',
+                           {'fractions': params.get('fractions', '')})
+    if op == 'halt-mode':
+        return SESSION.get('/api/v1/deadman/halt-mode',
+                           {'mode': str(params.get('mode') or '')})
+    if op == 'shred-mode':
+        return SESSION.get('/api/v1/deadman/shred-mode',
+                           {'mode': str(params.get('mode') or '')})
+    raise BridgeError(f'bad deadman op {op!r}', 'bad_params')
+
+
+def m_atrest(params):
+    action = str(params.get('action') or 'status').lower()
+    if action not in ('status', 'migrate'):
+        raise BridgeError('bad atrest action', 'bad_params')
+    return SESSION.get('/api/v1/atrest', {'action': action}, timeout=120)
+
+
+def m_c2profiles(params):
+    body = {}
+    name = params.get('name')
+    if name:
+        body['name'] = str(name)
+    return SESSION.get('/api/v1/c2-profiles', body)
+
+
+def m_recipes_list(params):
+    from tornado_client.repl import Client
+    out = []
+    for name, r in Client._RECIPES.items():
+        out.append({'name': name, 'title': r.get('title', ''),
+                    'category': r.get('category', ''),
+                    'summary': r.get('summary', ''),
+                    'lines': [{'label': a, 'command': b}
+                              for a, b in r.get('lines', [])]})
+    out.sort(key=lambda r: (r['category'], r['name']))
+    return {'recipes': out}
+
+
+def m_recipes_get(params):
+    name = str(params.get('name') or '')
+    from tornado_client.repl import Client
+    r = Client._RECIPES.get(name)
+    if r is None:
+        raise BridgeError(f'unknown recipe {name!r}', 'bad_params')
+    return {'name': name, 'title': r.get('title', ''),
+            'category': r.get('category', ''),
+            'summary': r.get('summary', ''),
+            'lines': [{'label': a, 'command': b}
+                      for a, b in r.get('lines', [])]}
+
+
+def m_webhooks(params):
+    op = str(params.get('op') or 'list').lower()
+    if op == 'list':
+        return SESSION.get('/api/v1/webhooks', {})
+    if op == 'add':
+        body = {
+            'name': str(params.get('name') or '')[:64],
+            'kind': str(params.get('kind') or 'slack')[:16],
+            'url': str(params.get('url') or '')[:2048],
+            'events': params.get('events') or ['new-beacon'],
+            'chat_id': str(params.get('chat_id') or '')[:128],
+            'min_severity': str(params.get('min_severity') or 'info'),
+        }
+        return SESSION.get('/api/v1/webhooks/add', body, timeout=60)
+    wid = str(params.get('id') or '').strip()
+    if not wid:
+        raise BridgeError('id required', 'bad_params')
+    if op == 'remove':
+        return SESSION.get('/api/v1/webhooks/remove', {'id': wid})
+    if op == 'test':
+        return SESSION.get('/api/v1/webhooks/test', {'id': wid}, timeout=60)
+    raise BridgeError('bad webhooks op', 'bad_params')
+
+
+def m_loot(params):
+    op = str(params.get('op') or 'list').lower()
+    if op == 'list':
+        return SESSION.get('/api/v1/loot/list', {})
+    digest = str(params.get('sha256') or '').strip().lower()
+    if op == 'delete':
+        if not digest:
+            raise BridgeError('sha256 required', 'bad_params')
+        return SESSION.get('/api/v1/loot/delete', {'sha256': digest})
+    if op == 'get':
+        if not digest:
+            raise BridgeError('sha256 required', 'bad_params')
+        path = str(params.get('path') or '').strip()
+        if not path:
+            raise BridgeError('path required', 'bad_params')
+        r = SESSION.get('/api/v1/loot/download', {'sha256': digest},
+                        timeout=300)
+        raw = base64.b64decode(r.get('data_b64') or '')
+        import hashlib as _hashlib
+        got = _hashlib.sha256(raw).hexdigest()
+        if got != digest:
+            raise BridgeError('loot digest mismatch', 'hash')
+        path = os.path.abspath(os.path.expanduser(path))
+        tmp = path + '.part'
+        with open(tmp, 'wb') as fh:
+            fh.write(raw)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+        return {'ok': True, 'path': path, 'bytes': len(raw),
+                'sha256': got}
+    if op == 'upload':
+        path = str(params.get('path') or '').strip()
+        if not path:
+            raise BridgeError('path required', 'bad_params')
+        path = os.path.abspath(os.path.expanduser(path))
+        if not os.path.isfile(path):
+            raise BridgeError(f'no such file: {path}', 'bad_params')
+        import hashlib as _hashlib
+        h = _hashlib.sha256()
+        with open(path, 'rb') as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b''):
+                h.update(chunk)
+        digest = h.hexdigest()
+        with open(path, 'rb') as fh:
+            data = base64.b64encode(fh.read()).decode('ascii')
+        return SESSION.get('/api/v1/loot/upload', {
+            'sha256': digest,
+            'data_b64': data,
+            'source_path': path,
+            'name': str(params.get('name') or os.path.basename(path)),
+        }, timeout=300)
+    raise BridgeError('bad loot op', 'bad_params')
+
+
+def _sched_body(params):
+    body = {'op': str(params.get('op') or 'list').lower()}
+    if body['op'] == 'add':
+        body['verb'] = str(params.get('verb') or '')
+        body['args'] = params.get('args') or []
+        body['interval'] = str(params.get('interval') or '')
+        if params.get('keep') is not None:
+            body['keep'] = params.get('keep')
+    elif body['op'] in ('remove', 'output'):
+        body['id'] = str(params.get('sid') or '')
+    return body
+
+
+def m_schedule(params):
+    bid = _beacon_id(params)
+    return SESSION.get(f'/api/v1/beacon/{bid}/schedule',
+                       _sched_body(params))
+
+
+def m_extension(params):
+    bid = _beacon_id(params)
+    op = str(params.get('op') or 'list').lower()
+    name = str(params.get('name') or '').strip()
+    args = [str(a) for a in (params.get('args') or [])]
+    if op == 'list':
+        return SESSION.get(f'/api/v1/beacon/{bid}/task',
+                           {'verb': 'extension_list', 'args': [],
+                            'timeout': 120}, timeout=30)
+    if op in ('info', 'unload') and not name:
+        raise BridgeError('name required', 'bad_params')
+    if op == 'info':
+        return SESSION.get(f'/api/v1/beacon/{bid}/task',
+                           {'verb': 'extension_info', 'args': [name],
+                            'timeout': 120}, timeout=30)
+    if op == 'unload':
+        return SESSION.get(f'/api/v1/beacon/{bid}/task',
+                           {'verb': 'extension_unload', 'args': [name],
+                            'timeout': 120}, timeout=30)
+    if op == 'call':
+        if not name:
+            raise BridgeError('name required', 'bad_params')
+        return SESSION.get(f'/api/v1/beacon/{bid}/task',
+                           {'verb': 'extension_call',
+                            'args': [name] + args, 'timeout': 120},
+                           timeout=30)
+    raise BridgeError('bad extension op', 'bad_params')
+
+
+def m_multiplayer(params):
+    op = str(params.get('op') or 'status').lower()
+    if op == 'status':
+        return SESSION.get('/api/v1/multiplayer', {})
+    if op == 'toggle':
+        value = params.get('enabled')
+        if not isinstance(value, bool):
+            raise BridgeError('enabled must be true or false',
+                              'bad_params')
+        return SESSION.get('/api/v1/multiplayer/toggle',
+                           {'enabled': value})
+    raise BridgeError('bad multiplayer op', 'bad_params')
+
+
+def m_audit_checkpoint(params):
+    return SESSION.get('/api/v1/audit/verify', {'full': True},
+                       timeout=120)
+
+
+def m_export_mitre(params):
+    return SESSION.get('/api/v1/export/mitre', {})
+
+
+def m_publish(params):
+    build_id = str(params.get('build_id') or '').strip()
+    if not build_id:
+        raise BridgeError('build_id required', 'bad_params')
+    return SESSION.get('/api/v1/agent/publish', {'build_id': build_id},
+                       timeout=120)
+
+
+def m_killall(params):
+    """Resolve a filter to ids locally, then use the bulk kill path."""
+    scope = str(params.get('scope') or 'stale').lower()
+    if scope not in ('all', 'tag', 'ids', 'stale'):
+        raise BridgeError('bad scope', 'bad_params')
+    if scope == 'tag' and not str(params.get('tag') or ''):
+        raise BridgeError('tag required', 'bad_params')
+    rows = m_beacons({})
+    if scope == 'all':
+        ids = [int(r['id']) for r in rows]
+    elif scope == 'tag':
+        tag = str(params.get('tag') or '')
+        if not tag:
+            raise BridgeError('tag required', 'bad_params')
+        ids = [int(r['id']) for r in rows
+               if tag in (r.get('tags') or [])]
+    elif scope == 'ids':
+        raw = params.get('ids')
+        if not isinstance(raw, list) or not raw:
+            raise BridgeError('ids required', 'bad_params')
+        ids = [int(i) for i in raw]
+    elif scope == 'stale':
+        ids = [int(r['id']) for r in rows if not r.get('alive')]
+    else:
+        raise BridgeError('bad scope', 'bad_params')
+    if not ids:
+        return {'matched': 0, 'results': []}
+    res = SESSION.get('/api/v1/beacon/kill',
+                      {'ids': ids, 'scope': scope,
+                       'tag': params.get('tag') or ''})
+    return {'matched': len(ids), 'results': res}
+
+
 def m_beacon_note(params):
     bid = _beacon_id(params)
     op = params.get('op') or 'list'
@@ -1392,6 +1697,24 @@ METHODS = {
     'operators.setRole': m_operators_set_role,
     'operators.passwd': m_operators_passwd,
     'operators.export': m_operators_export,
+    'notes.list': lambda p: m_notes({**p, 'op': 'list'}),
+    'notes.search': lambda p: m_notes({**p, 'op': 'search'}),
+    'notes.add': lambda p: m_notes({**p, 'op': 'add'}),
+    'history.list': m_history_list,
+    'deadman': m_deadman,
+    'atrest': m_atrest,
+    'c2profiles': m_c2profiles,
+    'recipes.list': m_recipes_list,
+    'recipes.get': m_recipes_get,
+    'webhooks': m_webhooks,
+    'loot': m_loot,
+    'schedule': m_schedule,
+    'extension': m_extension,
+    'multiplayer': m_multiplayer,
+    'audit.checkpoint': m_audit_checkpoint,
+    'export.mitre': m_export_mitre,
+    'publish': m_publish,
+    'killall': m_killall,
     'beacon.note': m_beacon_note,
     'loot.list': m_loot_list,
     'armory.installed': m_armory_installed,

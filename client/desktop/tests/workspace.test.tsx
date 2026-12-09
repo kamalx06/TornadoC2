@@ -52,7 +52,7 @@ describe('workspace', () => {
     await connect()
     expect(document.querySelector('[data-workspace]')).toBeTruthy()
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull()
-    expect(document.querySelectorAll('[role="tab"][data-tab]')).toHaveLength(8)
+    expect(document.querySelectorAll('[role="tab"][data-tab]')).toHaveLength(9)
     expect(screen.getByLabelText('Filter targets')).toBeTruthy()
   })
 
@@ -109,7 +109,7 @@ describe('workspace', () => {
     })
     render(<App />)
     await waitFor(() => expect(
-      document.querySelectorAll('[role="tab"][data-tab]')).toHaveLength(8))
+      document.querySelectorAll('[role="tab"][data-tab]')).toHaveLength(9))
     expect(screen.queryByRole('button', { name: /^connect$/i })).toBeNull()
     expect(screen.getByText('op')).toBeTruthy()
   })

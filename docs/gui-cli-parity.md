@@ -1,7 +1,10 @@
 # GUI ↔ CLI feature parity
 
-Status: Phase 0 skeleton. The full machine-readable manifest and CI
-check land in Phase 5. Until then this table is the review artefact.
+Status: Phase 5 implemented. The machine-readable manifest lives in
+`client/desktop/src/renderer/src/lib/parity.ts` and is enforced by
+`tests_py/parity_manifest.py` (plus a renderer test): an unmapped
+catalogue entry or bridge method fails CI. This table remains the
+human review artefact.
 
 Legend: **both** = exists in each interface; **cli** = CLI only;
 **gui** = GUI only; **partial** = exists but narrower; **N/A** =

@@ -122,6 +122,26 @@ class ApiTest(TempState):
         rows, _ = self.listener.events.read(0, 20, cn='alice')
         self.assertTrue(any(e['source'] == 'operator' for e in rows))
 
+    def test_multiplayer_status_and_toggle(self):
+        r = self.client.post('/api/v1/multiplayer', json={})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.get_json()['enabled'])
+        self.actor = ('alice', 'operator', '1.1.1.1')
+        r = self.client.post('/api/v1/multiplayer/toggle',
+                             json={'enabled': False})
+        self.assertEqual(r.status_code, 403)
+        self.actor = ('alice', 'admin', '1.1.1.1')
+        r = self.client.post('/api/v1/multiplayer/toggle',
+                             json={'enabled': False})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.get_json()['enabled'])
+        self.assertFalse(self.listener.multiplayer.is_enabled())
+
+    def test_multiplayer_toggle_needs_a_bool(self):
+        r = self.client.post('/api/v1/multiplayer/toggle',
+                             json={'enabled': 'yes'})
+        self.assertEqual(r.status_code, 400)
+
     def test_export_returns_digest_and_fingerprints(self):
         self.client.post('/api/v1/operators/add',
                          json={'name': 'bob', 'role': 'operator'})

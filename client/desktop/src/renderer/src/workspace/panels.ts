@@ -4,6 +4,8 @@ export type PanelId =
   | 'targets' | 'targets-intel' | 'inspector' | 'listeners' | 'engagement' | 'graph'
   | 'audit' | 'chat' | 'armory' | 'ai' | 'jobs' | 'creds' | 'events'
   | 'operators'
+  | 'deadman' | 'atrest' | 'c2profiles' | 'loot' | 'webhooks'
+  | 'schedules' | 'toolbox' | 'recipes' | 'extensions'
   | 'settings' | 'terminal' | 'screen' | 'processes' | 'files' | 'network'
 
 export type SlotId = 'left' | 'center' | 'right' | 'bottom'
@@ -35,6 +37,15 @@ export const PANELS: Record<PanelId, PanelMeta> = {
   jobs: { title: 'Jobs', glyph: '⇅', slot: 'bottom' },
   creds: { title: 'Credentials', glyph: '⚿', slot: 'right' },
   operators: { title: 'Operators', glyph: '◎', slot: 'right', cap: 'operator.list' },
+  deadman: { title: 'Deadman', glyph: '⏱', slot: 'right', cap: 'deadman.view' },
+  atrest: { title: 'At-rest', glyph: '▣', slot: 'right', cap: 'audit.read.all' },
+  c2profiles: { title: 'C2 Profiles', glyph: '⌁', slot: 'right', cap: 'beacon.build' },
+  loot: { title: 'Loot', glyph: '⤓', slot: 'right', cap: 'loot.use' },
+  webhooks: { title: 'Webhooks', glyph: '⇗', slot: 'right', cap: 'webhooks.manage' },
+  schedules: { title: 'Schedules', glyph: '⇅', slot: 'right', cap: 'beacon.use' },
+  toolbox: { title: 'Toolbox', glyph: '⚒', slot: 'right' },
+  recipes: { title: 'Recipes', glyph: '≡', slot: 'right' },
+  extensions: { title: 'Extensions', glyph: '⌗', slot: 'center', cap: 'beacon.use' },
   events: { title: 'Events', glyph: '▒', slot: 'bottom' },
   chat: { title: 'Chat', glyph: '✦', slot: 'bottom', cap: 'chat.use' },
   settings: { title: 'Settings', glyph: '⚙', slot: 'bottom' }

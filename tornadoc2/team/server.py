@@ -561,6 +561,14 @@ class OperatorListener:
         def atrest_cmd():
             return self._with_cap('audit.read.all', self._atrest_cmd)
 
+        @app.route('/api/v1/multiplayer', methods=['POST'])
+        def multiplayer_status():
+            return self._with_cap('chat.use', self._multiplayer_status)
+
+        @app.route('/api/v1/multiplayer/toggle', methods=['POST'])
+        def multiplayer_toggle():
+            return self._with_cap('chat.use', self._multiplayer_toggle)
+
         @app.route('/api/v1/commands', methods=['POST'])
         def commands_list():
             return self._with_cap(
@@ -1908,6 +1916,45 @@ class OperatorListener:
         resp = jsonify(payload_out)
         resp.headers['X-Audit-Id'] = audit_id
         return resp
+
+    # ------------------------------------------------------------------
+    # Multiplayer switch
+
+    def _multiplayer_status(self, name, role, ip):
+        return jsonify({'ok': True, 'enabled': self.multiplayer.is_enabled(),
+                        'role': role})
+
+    def _multiplayer_toggle(self, name, role, ip):
+        """Admin-only remote switch.
+
+        A local console can always flip this; exposing it over the API
+        lets an admin turn multi-operator access off before closing the
+        laptop. Turning it ON remotely is only possible while another
+        operator is already connected, which is the intended path.
+        """
+        if role != 'admin':
+            audit_id = self.audit.write(
+                operator=name, role=role, source_ip=ip,
+                action='multiplayer.toggle', outcome='denied',
+                detail='admin role required')
+            resp = jsonify({'error': 'admin role required',
+                            'audit_id': audit_id})
+            resp.status_code = 403
+            resp.headers['X-Audit-Id'] = audit_id
+            return resp
+        payload = request.get_json(force=True, silent=True) or {}
+        value = payload.get('enabled')
+        if not isinstance(value, bool):
+            return self._err_400(name, role, ip,
+                                 'multiplayer.toggle',
+                                 'enabled must be true or false')
+        self.multiplayer.set_enabled(value)
+        state = 'ON' if value else 'OFF'
+        audit_id = self.audit.write(
+            operator=name, role=role, source_ip=ip,
+            action='multiplayer.toggle',
+            detail=f'remote {state}')
+        return jsonify({'ok': True, 'enabled': value, 'audit_id': audit_id})
 
     # ------------------------------------------------------------------
     # Dead-man's switch endpoints
