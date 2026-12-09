@@ -1,8 +1,17 @@
-// Capped event ring shared by the log pane. Bridge, task and audit
-// producers all write here; the pane only filters and renders.
+// Capped event ring shared by the log pane. Bridge, task, audit and
+// server producers all write here; the pane only filters and renders.
 
 export type Level = 'info' | 'warn' | 'err' | 'task'
-export type Source = 'bridge' | 'task' | 'audit' | 'operator' | 'system' | 'server'
+export type Source =
+  | 'bridge' | 'task' | 'audit' | 'operator' | 'system' | 'server' | 'http'
+
+export type EventDetail = {
+  method?: string
+  path?: string
+  status?: number
+  ms?: number
+  cn?: string
+}
 
 export type Event = {
   id: number
@@ -11,9 +20,12 @@ export type Event = {
   source: Source
   text: string
   key?: string
+  detail?: EventDetail
 }
 
 const MAX = 2000
+const MAX_TEXT = 2000
+const MAX_SERVER_TEXT = 500
 const seenAudit = new Set<string>()
 let seq = 1
 let ring: Event[] = []
@@ -24,11 +36,12 @@ function emit(): void {
 }
 
 export function push(
-  level: Level, source: Source, text: string, key?: string
+  level: Level, source: Source, text: string, key?: string,
+  detail?: EventDetail, max = MAX_TEXT
 ): Event {
   const event: Event = {
     id: seq++, ts: Date.now(), level, source,
-    text: text.replace(/\n$/, '').slice(0, 2000), key
+    text: text.replace(/\n$/, '').slice(0, max), key, detail
   }
   ring = [...ring.slice(-(MAX - 1)), event]
   emit()
@@ -42,12 +55,36 @@ export function classify(line: string): Level {
   return 'info'
 }
 
+/**
+ * `METHOD path status duration cn` — the shape the bridge writes for
+ * completed HTTP requests. Anything else stays a prose server event.
+ */
+const HTTP_LINE = /^([A-Z]{1,10})\s+(\S+)\s+(\d{3}|-)\s+([\d.]+)ms\s+(.+)$/
+
+export function pushServer(level: Level, text: string): void {
+  const clean = text.replace(/\n$/, '')
+  if (!clean) return
+  const m = HTTP_LINE.exec(clean)
+  if (m) {
+    const status = m[3] === '-' ? 0 : Number(m[3])
+    push(level, 'http', clean, undefined, {
+      method: m[1]!.slice(0, 10),
+      path: m[2]!.slice(0, 300),
+      status,
+      ms: Number(m[4]),
+      cn: m[5]!.slice(0, 120)
+    }, MAX_SERVER_TEXT)
+    return
+  }
+  push(level, 'server', clean, undefined, undefined, MAX_SERVER_TEXT)
+}
+
 export function pushBridge(line: string): void {
   const clean = line.replace(/\n$/, '')
   if (!clean) return
   const server = /^\[srv:(info|warn|err)\]\s(.*)$/s.exec(clean)
   if (server) {
-    push(server[1] as Level, 'server', server[2]!)
+    pushServer(server[1] as Level, server[2]!)
     return
   }
   push(classify(clean), 'bridge', clean)
@@ -70,8 +107,11 @@ export function pushAudit(rows: Array<{
       row.operator ?? '?', row.action ?? '?', row.target ?? '',
       row.outcome ?? '', row.detail ?? ''
     ].filter(Boolean).join(' · ')
-    push(row.outcome === 'denied' || row.outcome === 'error' ? 'err' : 'info',
-      'audit', text, key)
+    const level: Level =
+      row.outcome === 'denied' || row.outcome === 'error' ? 'err' : 'info'
+    push(level, 'audit', text, key, {
+      cn: row.operator ? row.operator.slice(0, 120) : undefined
+    })
   }
 }
 
@@ -90,7 +130,10 @@ export function clear(): void {
 }
 
 export function exportText(rows: Event[]): string {
-  return rows.map((e) =>
-    `${new Date(e.ts).toISOString()} ${e.level.toUpperCase()} ${e.source} ${e.text}`
-  ).join('\n')
+  return rows.map((e) => {
+    const detail = e.detail
+      ? ` [${e.detail.method ?? ''} ${e.detail.path ?? ''} ${e.detail.status ?? ''} ${e.detail.ms ?? ''}ms ${e.detail.cn ?? ''}]`
+      : ''
+    return `${new Date(e.ts).toISOString()} ${e.level.toUpperCase()} ${e.source}${detail} ${e.text}`
+  }).join('\n')
 }

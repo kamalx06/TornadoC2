@@ -441,6 +441,162 @@ def m_ai_ask(params):
     return {'text': text[-20_000:]}
 
 
+# ----------------------------------------------------------------------
+# AI chat: one bounded multi-turn conversation at a time. The renderer
+# owns the visible transcript and sends back at most AI_HISTORY_MAX of
+# the most recent human/AI turns; the provider config stays local.
+
+AI_HISTORY_MAX = 100
+AI_TEXT_MAX = 4000
+_AI_LOCK = threading.Lock()
+_AI: dict = {'loop': None, 'task': None}
+
+
+def _ai_config():
+    from tornadoc2_mcp.config import DEFAULT_AI_PATH, load_ai_config
+    try:
+        return load_ai_config(DEFAULT_AI_PATH, require_provider=True)
+    except Exception as exc:
+        raise BridgeError(f'AI not configured: {exc}', 'ai_config')
+
+
+def _ai_adapter():
+    from tornadoc2_mcp.adapter import ClientAdapter
+    try:
+        return ClientAdapter(SESSION.require())
+    except BridgeError:
+        raise
+    except Exception as exc:
+        raise BridgeError(f'not connected: {exc}', 'not_connected')
+
+
+def _ai_provider(cfg):
+    from tornadoc2_mcp.providers import build_provider
+    try:
+        return build_provider({
+            'provider': cfg.provider,
+            'model': cfg.model,
+            'api_key': cfg.api_key,
+            'base_url': cfg.base_url,
+            'temperature': cfg.temperature,
+        })
+    except Exception as exc:
+        raise BridgeError(f'AI not configured: {exc}', 'ai_config')
+
+
+def _ai_history(raw) -> list:
+    """Keep the last N well-formed turns and clip each one."""
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for item in raw[-AI_HISTORY_MAX:]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get('role')
+        if role not in ('user', 'assistant'):
+            continue
+        text = str(item.get('content') or '')
+        if not text.strip():
+            continue
+        out.append({'role': role, 'content': text[-12_000:]})
+    return out
+
+
+def m_ai_chat(params):
+    """Run one bounded multi-turn AI turn (the GUI chat panel)."""
+    question = str(params.get('question') or '').strip()
+    if not question or len(question) > AI_TEXT_MAX:
+        raise BridgeError(f'question required (max {AI_TEXT_MAX})',
+                          'bad_params')
+    history = _ai_history(params.get('transcript'))
+    adapter = _ai_adapter()
+    cfg = _ai_config()
+    from tornadoc2_mcp.console.loop import run_ai_turn
+    chunks: list = []
+
+    def on_text(text):
+        if text:
+            chunks.append(str(text))
+
+    with _AI_LOCK:
+        if _AI.get('task') is not None:
+            raise BridgeError('an AI turn is already running', 'busy')
+        _AI['loop'] = 'starting'
+
+    def work():
+        import asyncio
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        task = loop.create_task(
+            run_ai_turn(cfg, adapter, history, question,
+                        on_text=on_text))
+        with _AI_LOCK:
+            _AI['loop'] = loop
+            _AI['task'] = task
+        try:
+            return loop.run_until_complete(task)
+        finally:
+            with _AI_LOCK:
+                _AI['loop'] = None
+                _AI['task'] = None
+            loop.close()
+
+    started = time.monotonic()
+    try:
+        error = work()
+    except Exception as exc:
+        with _AI_LOCK:
+            _AI['loop'] = None
+            _AI['task'] = None
+        if isinstance(exc, BridgeError):
+            raise
+        raise BridgeError(f'AI error: {exc}', 'ai')
+    elapsed = int((time.monotonic() - started) * 1000)
+    text = ''.join(chunks).strip()[-20_000:]
+    if error == 'cancelled':
+        return {'text': text, 'cancelled': True, 'error': None,
+                'elapsed_ms': elapsed}
+    if error:
+        return {'text': text, 'cancelled': False, 'error': str(error),
+                'elapsed_ms': elapsed}
+    return {'text': text or '(empty)', 'cancelled': False, 'error': None,
+            'elapsed_ms': elapsed}
+
+
+def m_ai_cancel(params):
+    """Cancel the in-flight AI turn, if any."""
+    with _AI_LOCK:
+        loop = _AI.get('loop')
+        task = _AI.get('task')
+    if loop is None or task is None or loop == 'starting':
+        return {'cancelled': False}
+    loop.call_soon_threadsafe(task.cancel)
+    return {'cancelled': True}
+
+
+def m_ai_test(params):
+    """Round-trip a tiny prompt so the operator can check credentials."""
+    cfg = _ai_config()
+    provider = _ai_provider(cfg)
+
+    async def ping():
+        started = time.monotonic()
+        res = await provider.chat(
+            [{'role': 'user',
+              'content': 'Reply with the single word OK.'}],
+            max_tokens=16)
+        return (time.monotonic() - started,
+                (res.content or '').strip()[:200])
+
+    import asyncio
+    try:
+        seconds, sample = asyncio.run(ping())
+    except Exception as exc:
+        raise BridgeError(f'connection test failed: {exc}', 'ai')
+    return {'ok': True, 'provider': cfg.provider, 'model': cfg.model,
+            'ms': int(seconds * 1000), 'sample': sample}
+
+
 _JOBS: dict = {}
 _JOBS_LOCK = threading.Lock()
 _JOBS_MAX = 4
@@ -1117,6 +1273,9 @@ METHODS = {
     'finding.add': m_finding_add,
     'bulk': m_bulk,
     'ai.ask': m_ai_ask,
+    'ai.chat': m_ai_chat,
+    'ai.cancel': m_ai_cancel,
+    'ai.test': m_ai_test,
     'job.list': m_job_list,
     'job.cancel': m_job_cancel,
     'upload.start': m_upload_start,

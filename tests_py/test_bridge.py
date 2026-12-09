@@ -192,6 +192,21 @@ class BridgeTest(TempState):
                      'params': {'question': 'hi'}})
         self.assertEqual(self.b.recv()['code'], 'not_connected')
 
+    def test_ai_chat_validation(self):
+        self.b.open()
+        self.b.hello()
+        self.b.send({'id': 53, 'method': 'ai.chat', 'params': {}})
+        self.assertEqual(self.b.recv()['code'], 'bad_params')
+        self.b.send({'id': 54, 'method': 'ai.chat',
+                     'params': {'question': 'x' * 4001}})
+        self.assertEqual(self.b.recv()['code'], 'bad_params')
+        # A malformed transcript is tolerated, not fatal.
+        self.b.send({'id': 55, 'method': 'ai.chat',
+                     'params': {'question': 'hi', 'transcript': 'nope'}})
+        self.assertEqual(self.b.recv()['code'], 'not_connected')
+        self.b.send({'id': 56, 'method': 'ai.cancel', 'params': {}})
+        self.assertEqual(self.b.recv()['result'], {'cancelled': False})
+
     def test_chat_and_note_validation(self):
         self.b.open()
         self.b.hello()

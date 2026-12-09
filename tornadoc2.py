@@ -13,7 +13,7 @@ the trust model and the report-a-vulnerability process.
 
 import sys
 
-from tornadoc2.beacon_handler import BeaconHandler, main
+from tornadoc2.beacon_handler import main
 
 
 if __name__ == '__main__':

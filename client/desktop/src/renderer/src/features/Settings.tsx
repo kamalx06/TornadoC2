@@ -59,10 +59,22 @@ export default function Settings(props: {
 }
 
 
+const AI_PRESETS = [
+  { provider: 'anthropic', model: 'claude-sonnet-4-5', hint: 'Anthropic API key' },
+  { provider: 'openai', model: 'gpt-5.4-mini', hint: 'OpenAI API key' },
+  { provider: 'gemini', model: 'gemini-3.5-flash', hint: 'Google AI Studio key' },
+  { provider: 'groq', model: 'openai/gpt-oss-120b', hint: 'Groq API key' },
+  { provider: 'openrouter', model: 'nvidia/nemotron-3.5-lightning:free', hint: 'OpenRouter key' },
+  { provider: 'ollama', model: 'llama3.3', hint: 'no key — local daemon' },
+  { provider: 'claude_code', model: '', hint: 'local `claude` CLI — no key' }
+] as const
+
 function AiForm(): JSX.Element {
   const [f, setF] = useState<Record<string, string>>({})
   const [keySet, setKeySet] = useState(false)
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     void invoke('ai.config.get').then((r) => {
@@ -72,34 +84,90 @@ function AiForm(): JSX.Element {
     }).catch(() => undefined)
   }, [])
 
+  const preset = AI_PRESETS.find((p) => p.provider === f.provider)
+
+  const save = async (): Promise<boolean> => {
+    setMsg('')
+    try {
+      await invoke('ai.config.set', f)
+      setSaved(true)
+      setKeySet(keySet || Boolean(f.api_key))
+      setMsg('saved')
+      return true
+    } catch (e) {
+      setMsg((e as Error).message)
+      return false
+    }
+  }
+
+  const test = async (): Promise<void> => {
+    setBusy(true)
+    setMsg('')
+    try {
+      const r = await invoke('ai.test', {}, 60_000) as {
+        ms?: number; sample?: string
+      }
+      setMsg(`ok · ${r.ms ?? '?'} ms${r.sample ? ` · ${r.sample}` : ''}`)
+    } catch (e) {
+      setMsg((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="ai-form">
+      <div className="quick" role="group" aria-label="Provider presets">
+        {AI_PRESETS.map((p) => (
+          <button key={p.provider} className="btn tiny"
+            title={p.hint}
+            aria-pressed={f.provider === p.provider}
+            onClick={() => setF({ ...f, provider: p.provider, model: p.model })}>
+            {p.provider}
+          </button>
+        ))}
+      </div>
       <label>Provider
-        <select value={f.provider ?? ''} onChange={(e) => setF({ ...f, provider: e.target.value })}>
+        <select value={f.provider ?? ''}
+          onChange={(e) => setF({ ...f, provider: e.target.value })}>
           <option value="">—</option>
-          {['anthropic', 'claude_code', 'gemini', 'groq', 'ollama', 'openai', 'openrouter']
-            .map((p) => <option key={p}>{p}</option>)}
+          {AI_PRESETS.map((p) => <option key={p.provider}>{p.provider}</option>)}
         </select>
       </label>
       <label>Model
-        <input className="field" value={f.model ?? ''} onChange={(e) => setF({ ...f, model: e.target.value })} />
+        <input className="field" value={f.model ?? ''} list="ai-model-hints"
+          placeholder={preset?.model ?? 'model id'}
+          onChange={(e) => setF({ ...f, model: e.target.value })} />
       </label>
-      <label>API key {keySet ? '(set)' : ''}
-        <input className="field" type="password" placeholder={keySet ? 'unchanged' : ''}
+      <datalist id="ai-model-hints">
+        {AI_PRESETS.filter((p) => p.provider === f.provider && p.model)
+          .map((p) => <option key={p.model} value={p.model} />)}
+      </datalist>
+      <label>API key{' '}
+        <span className={keySet ? 'ai-key set' : 'ai-key'}>
+          {keySet ? '· set — leave blank to keep' : '· not set'}
+        </span>
+        <input className="field" type="password" autoComplete="off"
+          placeholder={keySet ? 'unchanged' : (preset?.hint ?? '')}
           onChange={(e) => setF({ ...f, api_key: e.target.value })} />
       </label>
       <label>Base URL
-        <input className="field" value={f.base_url ?? ''} onChange={(e) => setF({ ...f, base_url: e.target.value })} />
+        <input className="field" value={f.base_url ?? ''}
+          placeholder="provider default"
+          onChange={(e) => setF({ ...f, base_url: e.target.value })} />
       </label>
       <div className="quick">
-        <button className="btn primary" onClick={async () => {
-          try {
-            await invoke('ai.config.set', f)
-            setMsg('saved')
-          } catch (e) { setMsg((e as Error).message) }
-        }}>Save AI settings</button>
-        {msg && <span className="small muted">{msg}</span>}
+        <button className="btn primary" onClick={() => void save()}>Save AI settings</button>
+        <button className="btn" disabled={busy || (!saved && !keySet && !f.api_key)}
+          onClick={() => void test()}>
+          {busy ? 'testing…' : 'Test connection'}
+        </button>
+        {msg && <span className="small muted" role="status">{msg}</span>}
       </div>
+      <p className="muted small">
+        The key is written 0600 to the workstation config and is never
+        echoed back to this form.
+      </p>
     </div>
   )
 }

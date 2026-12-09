@@ -27,6 +27,16 @@
 - Overhaul Phase 2.4: side sheet, context menu, status cluster,
   progress, skeleton, sanitized markdown, copy button, state presets
   and grouped/tree data grids.
+- Overhaul Phase 4.3: AI panel is a real chat — day-grouped
+  operator/AI bubbles, sanitized markdown, per-answer copy, elapsed
+  shimmer, stop/cancel, retry, bounded 100-turn transcript and a
+  configurable provider header; `ai.chat`/`ai.cancel`/`ai.test`
+  bridge methods; settings gain presets, model hints, key-state and
+  a connection test that never echoes the key.
+- Overhaul Phase 4.4: Events pane adds an `http` source, level and
+  source glyphs, scroll-up follow hold, expandable rows with
+  status/duration/CN and a 500-character line cap; collection is
+  never paused by the view.
 
 ## 0.9.0
 - Feature-pruned agent builds; unused transports, evasion, WASM and Jump code excluded.

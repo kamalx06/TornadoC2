@@ -612,7 +612,7 @@ export default function App(): JSX.Element {
       case 'armory':
         return <Armory onToast={toast} caps={caps} />
       case 'ai':
-        return <Ai onToast={toast} />
+        return <Ai onToast={toast} onOpenSettings={() => openPanel('settings')} />
       case 'jobs':
         return <Jobs onToast={toast} />
       case 'creds':

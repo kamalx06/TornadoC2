@@ -88,7 +88,7 @@ Rules:
 | Armory update/remove | `armory update <name>`, `armory installed` | 5 |
 | Markdown AI output | terminal-native, no change needed | N/A |
 | Detached windows / palette / theme / density | inherently GUI | N/A |
-| AI multi-turn history | `ai` keeps one-shot, transcript flag optional | N/A |
+| AI multi-turn history | GUI uses `ai.chat` with a bounded transcript; `ai` keeps one-shot | 4.3 |
 
 ## Manifest shape (Phase 5)
 

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
 import EventLog from '../src/renderer/src/features/EventLog'
-import { clear, push } from '../src/renderer/src/lib/events'
+import { clear, push, pushBridge } from '../src/renderer/src/lib/events'
 
 const auditRows = [{ id: 'a1', operator: 'op', action: 'beacon.task', outcome: 'ok' }]
 vi.mock('../src/renderer/src/hooks', () => ({
@@ -62,6 +62,51 @@ describe('event log', () => {
     fireEvent.change(screen.getByLabelText('Search events'), { target: { value: 'whoami' } })
     expect(screen.queryByText('bridge lost')).toBeNull()
     expect(screen.getByText(/whoami/)).toBeTruthy()
+  })
+
+  it('offers an http source filter for request rows', () => {
+    act(() => pushBridge('[srv:info] POST /api/v1/beacons 200 4ms alice'))
+    act(() => push('info', 'bridge', 'plain line'))
+    render(<EventLog onToast={() => undefined} />)
+    fireEvent.change(screen.getByLabelText('Source filter'), { target: { value: 'http' } })
+    expect(screen.getByText(/api\/v1\/beacons/)).toBeTruthy()
+    expect(screen.queryByText('plain line')).toBeNull()
+  })
+
+  it('expands a row into status, duration and CN detail', () => {
+    act(() => pushBridge('[srv:info] GET /api/v1/beacons 200 7ms alice'))
+    render(<EventLog onToast={() => undefined} />)
+    const row = screen.getByRole('button', { name: /GET \/api\/v1\/beacons/ })
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(row)
+    expect(row.getAttribute('aria-expanded')).toBe('true')
+    const detail = screen.getByRole('group', { name: 'Event detail' })
+    expect(within(detail).getByText('200')).toBeTruthy()
+    expect(within(detail).getByText('7.0ms')).toBeTruthy()
+    expect(within(detail).getByText('alice')).toBeTruthy()
+    fireEvent.click(row)
+    expect(screen.queryByRole('group', { name: 'Event detail' })).toBeNull()
+  })
+
+  it('expands on keyboard and holds follow when scrolled up', () => {
+    seed()
+    render(<EventLog onToast={() => undefined} />)
+    const log = screen.getByRole('log')
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 900 })
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 300 })
+
+    log.scrollTop = 100
+    fireEvent.scroll(log)
+    expect(screen.getByRole('button', { name: 'Follow output' })).toBeTruthy()
+    expect(screen.getByText('held')).toBeTruthy()
+
+    log.scrollTop = 600
+    fireEvent.scroll(log)
+    expect(screen.getByRole('button', { name: 'Hold output' })).toBeTruthy()
+
+    const row = screen.getByRole('button', { name: /whoami/ })
+    fireEvent.keyDown(row, { key: 'Enter' })
+    expect(screen.getByRole('group', { name: 'Event detail' })).toBeTruthy()
   })
 
   it('freezes the view while paused but keeps collecting', () => {
